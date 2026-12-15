@@ -1,0 +1,2922 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Catosa - Panel de Administración</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; font-family:'Segoe UI', Arial, sans-serif; }
+  body { background:#eef0f2; color:#222; }
+  .admin-wrap { display:flex; min-height:100vh; }
+
+  .sidebar {
+    width:248px; background:#111111; color:#fff; flex-shrink:0;
+    display:flex; flex-direction:column; padding:20px 0 0;
+    position:sticky; top:0; height:100vh;
+  }
+  .nav-scroll { flex:1; overflow-y:auto; padding-bottom:12px; }
+  .nav-scroll::-webkit-scrollbar { width:6px; }
+  .nav-scroll::-webkit-scrollbar-thumb { background:#333; border-radius:6px; }
+  .sidebar-logos { display:flex; flex-direction:column; align-items:flex-start; gap:10px; padding:0 20px 18px; border-bottom:1px solid rgba(255,255,255,0.12); margin-bottom:10px; }
+  .sidebar-logos img.l-catosa { height:22px; width:auto; max-width:100%; }
+  .sidebar-logos img.l-intl { height:12px; width:auto; max-width:100%; }
+  .sidebar-divider { width:36px; height:1px; background:rgba(255,255,255,0.25); }
+  .sidebar-title { padding:0 20px; font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#8a8f99; margin-bottom:6px; }
+  .nav-group { padding:16px 20px 6px; font-size:10.5px; text-transform:uppercase; letter-spacing:1.2px; color:#6f7580; font-weight:700; }
+  .nav-item {
+    display:flex; align-items:center; gap:11px; margin:2px 10px; padding:9px 12px; color:#c7cad0;
+    font-size:13.5px; font-weight:600; cursor:pointer; border-radius:10px; transition:background .15s, color .15s;
+  }
+  .nav-item:hover { background:rgba(255,255,255,0.07); color:#fff; }
+  .nav-item.active { background:#f2a71b; color:#111; }
+  .nav-item .ni { width:26px; height:26px; border-radius:8px; background:rgba(255,255,255,0.08); display:flex; align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .nav-item.active .ni { background:rgba(0,0,0,0.12); }
+  .nav-item .nl { flex:1; line-height:1.2; }
+  .nav-badge { background:#e04545; color:#fff; border-radius:10px; padding:1px 7px; font-size:11px; font-weight:700; }
+  .sidebar-foot { padding:12px 20px; font-size:11px; color:#5d636e; border-top:1px solid rgba(255,255,255,0.08); }
+
+  .main { flex:1; min-width:0; padding:0 36px 36px; overflow-y:auto; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin:0 -36px 22px; padding:18px 36px; position:sticky; top:0; z-index:10; background:rgba(238,240,242,0.92); backdrop-filter:blur(6px); border-bottom:1px solid #e2e4e8; }
+  .topbar h1 { font-size:22px; font-weight:700; color:#111111; }
+  .topbar .sub { font-size:13px; color:#767b85; margin-top:4px; }
+  .admin-chip {
+    display:flex; align-items:center; gap:10px; background:#fff; border:1px solid #e2e4e8;
+    padding:8px 14px; border-radius:30px;
+  }
+  .admin-avatar {
+    width:30px; height:30px; border-radius:50%; background:#f2a71b; color:#111111;
+    font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center;
+  }
+  .admin-chip .name { font-size:13px; font-weight:700; color:#111111; }
+  .admin-chip .role { font-size:11px; color:#767b85; }
+
+  .section { display:none; }
+  .section.active { display:block; }
+
+  .dash-title { font-size:12px; font-weight:800; text-transform:uppercase; letter-spacing:1px; color:#6b7280; margin:4px 0 10px; }
+  .stat-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; margin-bottom:22px; }
+  .stat-card { background:#fff; border-radius:14px; padding:16px; border:1px solid #e6e8eb; display:flex; align-items:center; gap:14px; transition:box-shadow .15s, transform .15s; }
+  .stat-card.clickable:hover { box-shadow:0 6px 18px rgba(0,0,0,0.08); transform:translateY(-1px); }
+  .stat-card .si { width:44px; height:44px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:21px; flex-shrink:0; background:#eef1f5; }
+  .stat-card.c-blue .si { background:#e8f0fe; } .stat-card.c-green .si { background:#e5f5ec; }
+  .stat-card.c-amber .si { background:#fff4de; } .stat-card.c-red .si { background:#fbeaea; }
+  .stat-card .v { font-size:24px; font-weight:800; color:#111111; line-height:1.1; }
+  .stat-card .l { font-size:12.5px; color:#767b85; margin-top:3px; }
+
+  .panel-card { background:#fff; border-radius:14px; border:1px solid #e6e8eb; padding:22px; margin-bottom:20px; }
+  .panel-card-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+  .panel-card-head h2 { font-size:16px; font-weight:700; color:#111111; }
+  .toolbar { display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .toolbar input[type=text], .toolbar select {
+    border:1px solid #dcdfe3; border-radius:8px; padding:9px 12px; font-size:13px; color:#333;
+  }
+  .btn-dark {
+    background:#111111; color:#fff; border:none; font-weight:700; font-size:13px;
+    padding:10px 16px; border-radius:8px; cursor:pointer;
+  }
+  .btn-outline {
+    background:#fff; color:#333; border:1px solid #dcdfe3; font-weight:600; font-size:13px;
+    padding:9px 14px; border-radius:8px; cursor:pointer;
+  }
+  .btn-danger { color:#b23b3b; border-color:#f0cccc; }
+
+  table { width:100%; border-collapse:collapse; font-size:13.5px; }
+  th { text-align:left; color:#767b85; font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:0.4px; padding:10px 8px; border-bottom:1px solid #e6e8eb; }
+  td { padding:12px 8px; border-bottom:1px solid #f1f2f4; color:#2b2b2b; }
+  tr:last-child td { border-bottom:none; }
+  tbody tr:hover td { background:#fafbfc; }
+  .btn-dark:hover { background:#2a2a2a; } .btn-outline:hover { background:#f6f7f8; }
+  .panel-card { box-shadow:0 1px 2px rgba(0,0,0,0.03); }
+  @media (max-width:900px) { .sidebar { width:68px; } .nav-group, .sidebar-foot, .nav-item .nl, .sidebar-title, .nav-badge { display:none; } .nav-item { justify-content:center; padding:9px 0; } .main { padding:0 16px 24px; } .topbar { margin:0 -16px 16px; padding:14px 16px; } }
+  .pill { display:inline-block; font-size:11.5px; font-weight:700; padding:3px 10px; border-radius:20px; }
+  .pill-operativo { background:#eef1f5; color:#444; }
+  .pill-vendedor { background:#fff4de; color:#a06a06; }
+  .pill-administrativo { background:#e5f5ec; color:#1e6a49; }
+  .pill-activo { background:#e5f5ec; color:#1e6a49; }
+  .pill-agotado { background:#fbeaea; color:#9c2f2b; }
+  .pill-borrador { background:#eef1f5; color:#767b85; }
+  .pill-publicado { background:#e5f5ec; color:#1e6a49; }
+  .row-actions { display:flex; gap:8px; }
+  .link-btn { background:none; border:none; color:#111111; font-weight:700; font-size:12.5px; cursor:pointer; text-decoration:underline; padding:0; }
+  .link-btn.danger { color:#b23b3b; }
+
+  .category-block { margin-bottom:18px; }
+  .category-block h3 { font-size:14px; font-weight:700; color:#111111; margin-bottom:8px; }
+
+  .prize-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  .prize-admin-card { border:1px solid #e6e8eb; border-radius:12px; padding:14px; text-align:center; }
+  .prize-admin-card .icon { font-size:32px; margin-bottom:8px; }
+  .prize-admin-card .name { font-weight:700; font-size:13.5px; color:#111111; margin-bottom:4px; }
+  .prize-admin-card .cost { font-size:12px; color:#767b85; margin-bottom:8px; }
+
+  .promo-admin-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  .promo-admin-card { border:1px solid #e6e8eb; border-radius:12px; overflow:hidden; position:relative; }
+  .promo-admin-img { width:100%; height:150px; object-fit:cover; display:block; }
+  .promo-admin-featured-badge {
+    position:absolute; top:10px; left:10px; background:#f2a71b; color:#111111;
+    font-size:11px; font-weight:700; padding:3px 10px; border-radius:20px;
+  }
+  .promo-admin-body { padding:14px; }
+  .promo-admin-brand { font-size:11px; font-weight:700; color:#a06a06; background:#fff4de; display:inline-block; padding:2px 9px; border-radius:20px; margin-bottom:6px; }
+  .promo-admin-title { font-size:14px; font-weight:700; color:#111111; margin-bottom:4px; }
+  .promo-admin-desc { font-size:12.5px; color:#5a5e66; margin-bottom:6px; line-height:1.4; }
+  .promo-admin-dates { font-size:11.5px; color:#767b85; margin-bottom:10px; }
+  .promo-admin-actions { display:flex; gap:12px; }
+
+  .modal-overlay {
+    display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45);
+    align-items:center; justify-content:center; z-index:50;
+  }
+  .modal-overlay.open { display:flex; }
+  .modal-box { background:#fff; border-radius:16px; box-shadow:0 20px 60px rgba(0,0,0,0.25); padding:26px; width:460px; max-width:90vw; max-height:85vh; overflow-y:auto; }
+  .modal-box h2 { font-size:16px; font-weight:700; color:#111111; margin-bottom:16px; }
+  .field { margin-bottom:14px; }
+  .field label { display:block; font-size:12.5px; font-weight:600; color:#444; margin-bottom:6px; }
+  .field input[type=text], .field input[type=number], .field select, .field textarea {
+    width:100%; border:1px solid #dcdfe3; border-radius:8px; padding:9px 12px; font-size:13.5px; color:#222;
+  }
+  .field textarea { resize:vertical; min-height:60px; }
+  .opt-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+  .opt-row input[type=text] { flex:1; }
+  .modal-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:18px; }
+</style>
+</head>
+<body>
+
+<div id="login-gate" style="position:fixed;inset:0;background:#1b1b1b;z-index:9999;display:flex;align-items:center;justify-content:center;font-family:inherit;">
+  <div style="background:#fff;border-radius:16px;padding:28px;width:340px;max-width:92vw;">
+    <h2 style="margin:0 0 6px;">Panel Mi Catosa</h2>
+    <p id="gate-msg" style="font-size:13px;color:#767b85;margin:0 0 14px;">Entra con tu correo de administrador. Te enviaremos un código de 6 dígitos.</p>
+    <input id="gate-email" type="email" placeholder="correo de administrador" style="width:100%;padding:10px;border:1px solid #dde1e7;border-radius:8px;box-sizing:border-box;">
+    <input id="gate-code" type="text" inputmode="numeric" maxlength="6" placeholder="000000" style="display:none;width:100%;padding:10px;border:1px solid #dde1e7;border-radius:8px;box-sizing:border-box;margin-top:8px;text-align:center;letter-spacing:6px;font-size:18px;">
+    <button id="gate-btn" onclick="gateContinuar()" style="width:100%;margin-top:12px;padding:11px;border:0;border-radius:8px;background:#1b1b1b;color:#fff;font-weight:700;cursor:pointer;">Enviar código</button>
+    <div id="gate-err" style="color:#c0392b;font-size:12.5px;margin-top:10px;"></div>
+  </div>
+</div>
+
+<div class="admin-wrap">
+  <div class="sidebar">
+    <div class="sidebar-logos">
+      <img class="l-catosa" src="catosa-logo-transparent.png" alt="Catosa">
+      <div class="sidebar-divider"></div>
+      <img class="l-intl" src="international-logo-transparent.png" alt="International">
+    </div>
+    <div class="nav-scroll">
+    <div class="nav-item active" data-section="dashboard" onclick="goToSection('dashboard')"><span class="ni">📊</span><span class="nl">Dashboard</span></div>
+    <div class="nav-group">Personas</div>
+    <div class="nav-item" data-section="usuarios" onclick="goToSection('usuarios')"><span class="ni">👥</span><span class="nl">Usuarios y puntos</span></div>
+    <div class="nav-item" data-section="accesos" onclick="goToSection('accesos')"><span class="ni">🔐</span><span class="nl">Accesos (aprobar)</span><span id="accesos-badge" class="nav-badge" style="display:none;"></span></div>
+    <div class="nav-item" data-section="reconocimientos" onclick="goToSection('reconocimientos')"><span class="ni">🏅</span><span class="nl">Reconocimientos</span></div>
+    <div class="nav-group">Contenido y juegos</div>
+    <div class="nav-item" data-section="aprender" onclick="goToSection('aprender')"><span class="ni">🎓</span><span class="nl">Aprender / Contenido</span></div>
+    <div class="nav-item" data-section="trivias" onclick="goToSection('trivias')"><span class="ni">❓</span><span class="nl">Trivias y preguntas</span></div>
+    <div class="nav-item" data-section="promociones" onclick="goToSection('promociones')"><span class="ni">🏷️</span><span class="nl">Promociones</span></div>
+    <div class="nav-item" data-section="sociales" onclick="goToSection('sociales')"><span class="ni">⚽</span><span class="nl">Sociales</span></div>
+    <div class="nav-group">Tienda</div>
+    <div class="nav-item" data-section="premios" onclick="goToSection('premios')"><span class="ni">🎁</span><span class="nl">Premios / Tienda</span></div>
+    <div class="nav-group">Comunicación</div>
+    <div class="nav-item" data-section="avisos" onclick="goToSection('avisos')"><span class="ni">📣</span><span class="nl">Avisos y ausencias</span></div>
+    <div class="nav-item" data-section="buzon" onclick="goToSection('buzon')"><span class="ni">💬</span><span class="nl">Buzón / Encuestas</span></div>
+    <div class="nav-item" data-section="bot" onclick="goToSection('bot')"><span class="ni">🤖</span><span class="nl">Bot / Ayuda</span></div>
+    <div class="nav-group">Configuración</div>
+    <div class="nav-item" data-section="terminos" onclick="goToSection('terminos')"><span class="ni">📜</span><span class="nl">Términos y condiciones</span></div>
+    </div>
+    <div class="sidebar-foot">Mi Catosa · Panel RH</div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <h1 id="page-title">Dashboard</h1>
+        <div class="sub" id="page-sub">Resumen general de la app de capacitación</div>
+      </div>
+      <div class="admin-chip">
+        <div class="admin-avatar">CL</div>
+        <div>
+          <div class="name" id="admin-email">Administrador</div>
+          <div class="role"><a href="#" onclick="cerrarSesionPanel();return false;" style="color:#a06a06;">Cerrar sesión</a></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="section-dashboard" class="section active">
+      <div class="dash-title">👥 Personas y participación</div>
+      <div class="stat-cards">
+        <div class="stat-card c-blue clickable" onclick="goToSection('usuarios')" style="cursor:pointer;"><div class="si">👥</div><div class="sb"><div class="v" id="dash-registrados">…</div><div class="l">Colaboradores registrados en la app</div></div></div>
+        <div class="stat-card c-blue"><div class="si">🙋</div><div class="sb"><div class="v" id="dash-q-gente">…</div><div class="l">Colaboradores que han respondido</div></div></div>
+        <div class="stat-card c-amber clickable" onclick="goToSection('reconocimientos')" style="cursor:pointer;"><div class="si">🏅</div><div class="sb"><div class="v" id="dash-mes">…</div><div class="l">Empleado del mes</div></div></div>
+        <div class="stat-card c-blue clickable" onclick="goToSection('buzon')" style="cursor:pointer;"><div class="si">📝</div><div class="sb"><div class="v" id="dash-encuestas">…</div><div class="l">Respuestas a encuestas</div></div></div>
+      </div>
+      <div class="dash-title">🎯 Trivias</div>
+      <div class="stat-cards">
+        <div class="stat-card c-green clickable" onclick="goToSection('trivias')" style="cursor:pointer;"><div class="si">❓</div><div class="sb"><div class="v" id="dash-q-total">…</div><div class="l">Preguntas respondidas (total)</div></div></div>
+        <div class="stat-card c-green"><div class="si">📅</div><div class="sb"><div class="v" id="dash-q-7d">…</div><div class="l">Respondidas en los últimos 7 días</div></div></div>
+        <div class="stat-card c-green"><div class="si">✅</div><div class="sb"><div class="v" id="dash-q-acierto">…</div><div class="l">% de aciertos</div></div></div>
+      </div>
+      <div class="dash-title">🎁 Tienda y atención</div>
+      <div class="stat-cards">
+        <div class="stat-card c-amber clickable" onclick="goToSection('premios')" style="cursor:pointer;"><div class="si">🎟️</div><div class="sb"><div class="v" id="dash-canjes-mes">…</div><div class="l">Canjes del mes</div></div></div>
+        <div class="stat-card c-amber"><div class="si">⭐</div><div class="sb"><div class="v" id="dash-pts-canjeados">…</div><div class="l">Puntos canjeados (total)</div></div></div>
+        <div class="stat-card c-amber"><div class="si">💲</div><div class="sb"><div class="v" id="dash-costo">…</div><div class="l">Costo estimado de premios (MXN)</div></div></div>
+        <div class="stat-card c-red clickable" onclick="goToSection('bot')" style="cursor:pointer;"><div class="si">🆘</div><div class="sb"><div class="v" id="dash-casos">…</div><div class="l">Casos de ayuda pendientes</div></div></div>
+        <div class="stat-card c-red clickable" onclick="goToSection('buzon')" style="cursor:pointer;"><div class="si">💡</div><div class="sb"><div class="v" id="dash-sugerencias">…</div><div class="l">Sugerencias nuevas</div></div></div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>Adopción por departamento</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:12px;">Colaboradores que ya entraron a la app frente al total del directorio de RH.</p>
+        <table>
+          <thead><tr><th>Departamento</th><th>Registrados</th><th>Total</th><th style="width:40%;">Avance</th></tr></thead>
+          <tbody id="dash-dept-tbody"></tbody>
+        </table>
+        <p style="font-size:12px; color:#9aa1ab; margin-top:12px;">Puntos, trivias y evidencia de WhatsApp todavía se guardan solo en cada teléfono, por eso aún no aparecen aquí. Hace falta sincronizarlos a Supabase para medir participación.</p>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>Accesos rápidos</h2></div>
+        <div class="toolbar">
+          <button class="btn-dark" onclick="goToSection('accesos')">🔐 Aprobar accesos</button>
+          <button class="btn-outline" onclick="goToSection('usuarios')">👥 Gestionar usuarios</button>
+          <button class="btn-outline" onclick="goToSection('avisos')">📣 Publicar aviso</button>
+          <button class="btn-outline" onclick="goToSection('aprender')">🎓 Cargar contenido</button>
+          <button class="btn-outline" onclick="goToSection('trivias')">❓ Nueva pregunta</button>
+          <button class="btn-outline" onclick="goToSection('premios')">🎁 Agregar premio</button>
+          <button class="btn-outline" onclick="goToSection('promociones')">🏷️ Nueva promoción</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="section-usuarios" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>Usuarios y puntos</h2>
+          <button class="btn-dark" onclick="openUserAddModal()">+ Agregar usuario</button>
+        </div>
+        <div class="toolbar">
+          <input type="text" id="user-search" placeholder="Buscar por nombre..." oninput="renderUsers()">
+          <select id="user-dept-filter" onchange="renderUsers()">
+            <option value="todos">Todos los departamentos</option>
+            <option value="Sin asignar">Sin asignar</option>
+            <option value="Dirección">Dirección</option>
+            <option value="Unidades">Unidades</option>
+            <option value="Refacciones">Refacciones</option>
+            <option value="Servicio">Servicio</option>
+            <option value="Contabilidad">Contabilidad</option>
+            <option value="Recursos Humanos">Recursos Humanos</option>
+            <option value="Marketing">Marketing</option>
+            <option value="Mejora continua">Mejora continua</option>
+            <option value="Inteligencia de mercado">Inteligencia de mercado</option>
+            <option value="Otros">Otros</option>
+          </select>
+          <select id="user-role-filter" onchange="renderUsers()">
+            <option value="todos">Todos los roles</option>
+            <option value="operativo">Operativo</option>
+            <option value="vendedor">Vendedor/Asesor</option>
+            <option value="administrativo">Administrativo</option>
+          </select>
+        </div>
+        <table>
+          <thead><tr><th>Nombre</th><th>Departamento</th><th>Rol</th><th>Sucursal</th><th>Puntos</th><th>Nivel</th><th></th></tr></thead>
+          <tbody id="users-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-aprender" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>Contenido de Aprender</h2>
+          <button class="btn-dark" onclick="openLessonModal()">+ Agregar lección</button>
+        </div>
+        <div id="lessons-container"></div>
+      </div>
+    </div>
+
+    <div id="section-trivias" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>Trivias y preguntas</h2>
+          <button class="btn-dark" onclick="openQuestionModal()">+ Nueva pregunta</button>
+        </div>
+        <table>
+          <thead><tr><th>Categoría</th><th>Pregunta</th><th>Puntos</th><th></th></tr></thead>
+          <tbody id="questions-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-premios" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>Premios / Tienda</h2>
+          <button class="btn-dark" onclick="openPrizeModal()">+ Agregar premio</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Catálogo oficial (10 puntos = $1.00 MXN, el valor del punto nunca se devalúa). Cambia los puntos aquí, no el valor del punto.</p>
+        <div class="prize-grid" id="prizes-grid"></div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>🎟️ Canjes</h2>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Cada vez que alguien canjea un premio en la app queda registrado aquí. Márcalo como entregado cuando ya se lo diste al colaborador.</p>
+        <table>
+          <thead><tr><th>Colaborador</th><th>Premio</th><th>Puntos</th><th>Fecha</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="canjes-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-promociones" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>Promociones y ofertas</h2>
+          <button class="btn-dark" onclick="openPromoAddModal()">+ Agregar promoción</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Estas son las imágenes de flyer que el personal ve y puede descargar desde la app para publicar en su historia de WhatsApp. Marca una como "Promoción del mes" para que aparezca destacada al inicio.</p>
+        <div class="promo-admin-grid" id="promo-admin-grid"></div>
+      </div>
+    </div>
+
+    <div id="section-sociales" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>🏅 Deportes y partidos</h2>
+          <button class="btn-dark" onclick="openPartidoAddModal()">+ Agregar partido</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Calendario y resultados de los equipos de Catosa (de cualquier deporte) que ven los colaboradores en la app.</p>
+        <table>
+          <thead><tr><th>Deporte</th><th>Equipo</th><th>Rival</th><th>Fecha</th><th>Resultado</th><th></th></tr></thead>
+          <tbody id="partidos-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>📱 Contenido social</h2>
+          <button class="btn-dark" onclick="openSocialAddModal()">+ Agregar contenido</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Videos y publicaciones de las redes de Catosa para que el personal vea, le dé like o comparta.</p>
+        <table>
+          <thead><tr><th>Título</th><th>Plataforma</th><th>Estado</th><th>Liga</th><th></th></tr></thead>
+          <tbody id="social-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-bot" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>❓ Preguntas frecuentes</h2>
+          <button class="btn-dark" onclick="openFaqAddModal()">+ Nueva pregunta</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Estas son las preguntas y respuestas que el bot muestra en la app, organizadas por categoría. El colaborador elige categoría y pregunta con botones (sin escribir texto libre).</p>
+        <table>
+          <thead><tr><th>Categoría</th><th>Pregunta</th><th>Activa</th><th></th></tr></thead>
+          <tbody id="faqs-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>📨 Casos escalados a RH/Gerencia</h2>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Cuando el bot no resuelve la duda de un colaborador, el caso llega aquí. Respóndelo para que el colaborador lo vea en "Mis solicitudes" dentro de la app.</p>
+        <table>
+          <thead><tr><th>Colaborador</th><th>Categoría / pregunta</th><th>Comentario</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="casos-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-buzon" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>📝 Encuestas y formularios</h2>
+          <button class="btn-dark" onclick="openEncuestaModal()">+ Nueva encuesta</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Las encuestas activas aparecen en la app en "Tu opinión cuenta". Cada colaborador la contesta una sola vez y gana los puntos que le asignes. En los resultados nunca se muestran nombres.</p>
+        <table>
+          <thead><tr><th>Título</th><th>Preguntas</th><th>Respuestas</th><th>Puntos</th><th>Cierre</th><th>Activa</th><th></th></tr></thead>
+          <tbody id="encuestas-tbody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>💡 Sugerencias recibidas</h2>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Las sugerencias marcadas como anónimas no muestran el nombre del colaborador.</p>
+        <table>
+          <thead><tr><th>Fecha</th><th>De</th><th>Categoría</th><th>Mensaje</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="sugerencias-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-accesos" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>🔐 Solicitudes de acceso</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Cuando alguien entra por primera vez (o cambia de correo), su solicitud aparece aquí. Aprueba solo si reconoces a la persona y el correo es suyo. Si dice "Cambio de correo", esa persona ya tenía cuenta: confirma con ella antes de aprobar.</p>
+        <table>
+          <thead><tr><th>Fecha</th><th>Nombre escrito</th><th>Correo</th><th>Tipo</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="solicitudes-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-avisos" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>📣 Avisos oficiales</h2>
+          <button class="btn-dark" onclick="openAvisoModal()">+ Nuevo aviso</button>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Aparecen en "Avisos" al final del Inicio de la app. Los fijados salen primero y un aviso con fecha de vencimiento desaparece solo.</p>
+        <table>
+          <thead><tr><th>Aviso</th><th>Estado</th><th>Vence</th><th></th></tr></thead>
+          <tbody id="avisos-tbody"></tbody>
+        </table>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>🏖️ Ausencias y vacaciones</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Lo avisa cada colaborador desde la app (con quién se queda a cargo). Se muestra a todos mientras está vigente. Puedes eliminar cualquiera.</p>
+        <table>
+          <thead><tr><th>Colaborador</th><th>Motivo</th><th>Del / al</th><th>Queda a cargo</th><th></th></tr></thead>
+          <tbody id="ausencias-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-terminos" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>📜 Términos y condiciones</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:12px;">Los colaboradores los aceptan la primera vez que entran. Si publicas una versión nueva, todos tendrán que aceptarla otra vez. Reemplaza lo que está entre [corchetes] (tiempos de entrega, vigencia de puntos, contacto) y pídele a tu abogado que lo revise antes de publicar.</p>
+        <div id="term-estado" style="font-size:13px;margin-bottom:10px;"></div>
+        <textarea id="term-texto" style="width:100%;min-height:420px;border:1px solid #dde1e7;border-radius:10px;padding:12px;font-size:13px;line-height:1.5;box-sizing:border-box;"></textarea>
+        <div style="display:flex;gap:10px;margin-top:12px;">
+          <button class="btn-outline" onclick="guardarTerminos()">Guardar borrador</button>
+          <button class="btn-dark" onclick="publicarTerminos()">Publicar (todos deberán aceptar)</button>
+        </div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>Versiones</h2></div>
+        <table>
+          <thead><tr><th>Versión</th><th>Estado</th><th>Creada</th><th>Aceptaciones</th></tr></thead>
+          <tbody id="term-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-reconocimientos" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head">
+          <h2>🏅 Nuevo reconocimiento</h2>
+        </div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Los ganadores del periodo más reciente aparecen en Inicio de la app. Puede haber un ganador por periodo y por ámbito (toda la empresa, cada departamento, nivel operativo o administrativo). Si repites periodo y ámbito, se reemplaza.</p>
+        <div class="toolbar">
+          <select id="rec-tipo" onchange="recTipoCambio()">
+            <option value="mes">Empleado del Mes</option>
+            <option value="anio">Empleado del Año</option>
+          </select>
+          <select id="rec-mes"></select>
+          <select id="rec-anio"></select>
+          <select id="rec-ambito" onchange="recAmbitoCambio()">
+            <option value="Toda la empresa">Toda la empresa</option>
+            <optgroup label="Por nivel">
+              <option value="Operativo">Nivel operativo</option>
+              <option value="Administrativo">Nivel administrativo</option>
+            </optgroup>
+            <optgroup label="Por departamento">
+              <option>Dirección</option><option>Unidades</option><option>Refacciones</option><option>Servicio</option>
+              <option>Contabilidad</option><option>Recursos Humanos</option><option>Marketing</option>
+              <option>Mejora continua</option><option>Inteligencia de mercado</option><option>Otros</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="toolbar" style="margin-top:10px;">
+          <input type="text" id="rec-colab" list="rec-colab-list" placeholder="Escribe el nombre del colaborador" style="min-width:320px;">
+          <datalist id="rec-colab-list"></datalist>
+        </div>
+        <div class="field" style="margin-top:12px;"><label>Motivo del reconocimiento</label><textarea id="rec-motivo" placeholder="Ej. Cero accidentes y mejor atención a clientes este mes"></textarea></div>
+        <button class="btn-dark" onclick="saveReconocimiento()">Publicar reconocimiento</button>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>🗳️ Nominaciones de los colaboradores</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:12px;">Los colaboradores nominan (Del mes: cualquiera; Del año: solo jefes de departamento). Tú decides: toca "Elegir como ganador" y se llena el formulario de arriba para que lo publiques.</p>
+        <div class="toolbar">
+          <select id="nom-tipo" onchange="nomTipoCambio()">
+            <option value="mes">Del mes</option>
+            <option value="anio">Del año</option>
+          </select>
+          <select id="nom-mes"></select>
+          <select id="nom-anio"></select>
+          <button class="btn-outline" onclick="renderNominaciones()">Ver</button>
+        </div>
+        <div id="nom-lista" style="margin-top:12px;"></div>
+      </div>
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>Historial</h2></div>
+        <table>
+          <thead><tr><th>Tipo</th><th>Periodo</th><th>Ámbito</th><th>Colaborador</th><th>Motivo</th><th></th></tr></thead>
+          <tbody id="rec-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-user">
+  <div class="modal-box">
+    <h2>Editar usuario</h2>
+    <input type="hidden" id="user-edit-id">
+    <div class="field"><label>Nombre</label><input type="text" id="user-edit-name"></div>
+    <div class="field"><label>Correo personal</label><input type="email" id="user-edit-mail" placeholder="correo@gmail.com"></div>
+    <div class="field"><label>Departamento</label>
+      <select id="user-edit-dept">
+        <option>Sin asignar</option>
+        <option>Dirección</option>
+        <option>Unidades</option>
+        <option>Refacciones</option>
+        <option>Servicio</option>
+        <option>Contabilidad</option>
+        <option>Recursos Humanos</option>
+        <option>Marketing</option>
+        <option>Mejora continua</option>
+        <option>Inteligencia de mercado</option>
+        <option>Otros</option>
+      </select>
+    </div>
+    <div class="field"><label>Rol</label>
+      <select id="user-edit-role">
+        <option value="operativo">Operativo</option>
+        <option value="vendedor">Vendedor/Asesor</option>
+        <option value="administrativo">Administrativo</option>
+      </select>
+    </div>
+    <div class="field"><label>Sucursal</label><select id="user-edit-branch">
+        <option value="">Sin asignar</option>
+        <option>Torreón</option>
+        <option>Gómez Palacio</option>
+        <option>Monclova</option>
+        <option>Piedras Negras</option>
+      </select></div>
+    <div class="field"><label>Puntos</label><input type="number" id="user-edit-points"></div>
+    <div class="field"><label><input type="checkbox" id="user-edit-jefe" style="width:auto;margin-right:6px;">Jefe de departamento (puede nominar al Colaborador del Año)</label></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-user')">Cancelar</button>
+      <button class="btn-dark" onclick="saveUser()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-user-add">
+  <div class="modal-box">
+    <h2>Agregar usuario</h2>
+    <div class="field"><label>Nombre completo</label><input type="text" id="new-user-name" placeholder="Ej. María López"></div>
+    <div class="field"><label>Departamento</label>
+      <select id="new-user-dept">
+        <option>Sin asignar</option>
+        <option>Dirección</option>
+        <option>Unidades</option>
+        <option>Refacciones</option>
+        <option>Servicio</option>
+        <option>Contabilidad</option>
+        <option>Recursos Humanos</option>
+        <option>Marketing</option>
+        <option>Mejora continua</option>
+        <option>Inteligencia de mercado</option>
+        <option>Otros</option>
+      </select>
+    </div>
+    <div class="field"><label>Rol</label>
+      <select id="new-user-role">
+        <option value="operativo">Operativo</option>
+        <option value="vendedor">Vendedor/Asesor</option>
+        <option value="administrativo">Administrativo</option>
+      </select>
+    </div>
+    <div class="field"><label>Sucursal</label><select id="new-user-branch">
+        <option value="">Sin asignar</option>
+        <option>Torreón</option>
+        <option>Gómez Palacio</option>
+        <option>Monclova</option>
+        <option>Piedras Negras</option>
+      </select></div>
+    <div class="field"><label>Puntos iniciales</label><input type="number" id="new-user-points" value="0"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-user-add')">Cancelar</button>
+      <button class="btn-dark" onclick="saveNewUser()">Agregar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-lesson">
+  <div class="modal-box">
+    <h2 id="lesson-modal-title">Agregar lección</h2>
+    <input type="hidden" id="lesson-edit-id">
+    <div class="field"><label>Categoría (elige una o escribe una nueva)</label>
+      <input type="text" id="lesson-cat" list="lesson-cats" placeholder="Ej. Seguridad">
+      <datalist id="lesson-cats"></datalist>
+    </div>
+    <div class="field"><label>Título de la lección</label><input type="text" id="lesson-title" placeholder="Ej. Revisión diaria de frenos"></div>
+    <div class="field"><label>Texto / explicación (opcional)</label><textarea id="lesson-text" rows="4" placeholder="Escribe aquí el contenido o instrucciones..."></textarea></div>
+    <div class="field"><label>Archivo: video, PDF o imagen (opcional, máx. 50 MB)</label>
+      <input type="file" id="lesson-file" accept="video/*,application/pdf,image/*">
+      <div id="lesson-file-current" style="font-size:12px;color:#767b85;margin-top:6px;"></div>
+      <label id="lesson-file-remove-wrap" style="display:none;font-size:12.5px;margin-top:4px;"><input type="checkbox" id="lesson-file-remove"> Quitar el archivo actual</label>
+    </div>
+    <div class="field"><label>Enlace (opcional: YouTube, Drive, página web)</label><input type="text" id="lesson-link" placeholder="https://..."></div>
+    <div class="field"><label>Puntos al completarla</label><input type="number" id="lesson-points" value="10"></div>
+    <div class="field"><label>Estado</label>
+      <select id="lesson-status">
+        <option value="borrador">Borrador (no la ven)</option>
+        <option value="publicada">Publicada</option>
+      </select>
+    </div>
+    <div id="lesson-msg" style="font-size:12.5px;color:#a06a06;"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-lesson')">Cancelar</button>
+      <button class="btn-dark" id="lesson-save-btn" onclick="saveLesson()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-question">
+  <div class="modal-box">
+    <h2>Nueva pregunta</h2>
+    <div class="field"><label>Categoría</label>
+      <select id="q-cat">
+        <option>Seguridad</option>
+        <option>Conocimiento de camiones</option>
+        <option>Procesos de taller</option>
+      </select>
+    </div>
+    <div class="field"><label>Pregunta</label><textarea id="q-text" placeholder="Escribe la pregunta..."></textarea></div>
+    <div class="field">
+      <label>Opciones (marca la correcta)</label>
+      <div class="opt-row"><input type="radio" name="q-correct" value="0" checked><input type="text" id="q-opt-0" placeholder="Opción 1"></div>
+      <div class="opt-row"><input type="radio" name="q-correct" value="1"><input type="text" id="q-opt-1" placeholder="Opción 2"></div>
+      <div class="opt-row"><input type="radio" name="q-correct" value="2"><input type="text" id="q-opt-2" placeholder="Opción 3"></div>
+      <div class="opt-row"><input type="radio" name="q-correct" value="3"><input type="text" id="q-opt-3" placeholder="Opción 4"></div>
+    </div>
+    <div class="field"><label>Puntos</label><input type="number" id="q-points" value="10"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-question')">Cancelar</button>
+      <button class="btn-dark" onclick="saveQuestion()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-aviso">
+  <div class="modal-box">
+    <h2 id="aviso-modal-title">Nuevo aviso</h2>
+    <input type="hidden" id="aviso-edit-id">
+    <div class="field"><label>Ícono / emoji</label><input type="text" id="aviso-icono" placeholder="📣" maxlength="2"></div>
+    <div class="field"><label>Título</label><input type="text" id="aviso-titulo" placeholder="Ej. Torneo entre sucursales"></div>
+    <div class="field"><label>Detalle (opcional)</label><textarea id="aviso-texto" placeholder="Fechas, lugar, instrucciones…"></textarea></div>
+    <div class="field"><label>Vence el (opcional)</label><input type="date" id="aviso-vence"></div>
+    <div class="field">
+      <label style="display:block;margin-bottom:6px;"><input type="checkbox" id="aviso-fijado" style="width:auto;margin-right:6px;">📌 Fijar arriba</label>
+      <label style="display:block;"><input type="checkbox" id="aviso-activo" style="width:auto;margin-right:6px;" checked>Visible en la app</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-aviso')">Cancelar</button>
+      <button class="btn-dark" onclick="saveAviso()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-prize">
+  <div class="modal-box">
+    <h2 id="prize-modal-title">Agregar premio</h2>
+    <input type="hidden" id="prize-edit-id">
+    <div class="field"><label>Categoría</label>
+      <select id="prize-categoria">
+        <option>Souvenirs e indumentaria</option>
+        <option>Vales de gasolina</option>
+        <option>Beneficios internos</option>
+        <option>Gift cards y experiencias</option>
+      </select>
+    </div>
+    <div class="field"><label>Imagen del artículo (opcional)</label>
+      <input type="file" id="prize-image-input" accept="image/*" onchange="handlePrizeImage(this)">
+      <img id="prize-image-preview" style="display:none; width:120px; height:120px; margin-top:10px; border-radius:10px; object-fit:cover;">
+      <label id="prize-image-remove-wrap" style="display:none;font-size:12.5px;margin-top:4px;"><input type="checkbox" id="prize-image-remove" style="width:auto;margin-right:6px;">Quitar la imagen</label>
+    </div>
+    <div class="field"><label>Ícono / emoji (se usa si no hay imagen)</label><input type="text" id="prize-icon" placeholder="🎁" maxlength="2"></div>
+    <div class="field"><label>Nombre del premio</label><input type="text" id="prize-name" placeholder="Ej. Chamarra Catosa"></div>
+    <div class="field"><label>Costo en puntos</label><input type="number" id="prize-cost" value="500"></div>
+    <div class="field"><label>Inventario (piezas disponibles)</label>
+      <input type="number" id="prize-stock" min="0" placeholder="Déjalo vacío si no tiene límite">
+      <div style="font-size:11.5px;color:#767b85;margin-top:4px;">Cada canje descuenta 1. Al llegar a 0 la app lo muestra como "Agotado".</div>
+    </div>
+    <div class="field"><label>Valor / referencia (opcional)</label><input type="text" id="prize-ref" placeholder="Ej. $500 MXN · 2.5 meses"></div>
+    <div class="field">
+      <label><input type="checkbox" id="prize-activo" style="width:auto; margin-right:6px;" checked>Activo (visible en la app)</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-prize')">Cancelar</button>
+      <button class="btn-dark" onclick="savePrize()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-promo">
+  <div class="modal-box">
+    <h2 id="promo-modal-title">Agregar promoción</h2>
+    <input type="hidden" id="promo-edit-id">
+    <div class="field">
+      <label>Imagen del flyer</label>
+      <input type="file" id="promo-image-input" accept="image/*" onchange="handlePromoImage(this)">
+      <img id="promo-image-preview" style="display:none; width:100%; margin-top:10px; border-radius:8px; max-height:220px; object-fit:cover;">
+    </div>
+    <div class="field"><label>Marca</label><input type="text" id="promo-marca" placeholder="Ej. Catosa"></div>
+    <div class="field"><label>Título</label><input type="text" id="promo-titulo" placeholder="Ej. Julio: Mes de Frenos"></div>
+    <div class="field"><label>Descripción corta</label><textarea id="promo-desc" placeholder="Ej. 5% en refacciones · 10% en compra + instalación"></textarea></div>
+    <div class="field"><label>Video promocional corto (opcional, máx. 50 MB)</label>
+      <input type="file" id="promo-video-input" accept="video/*">
+      <div id="promo-video-current" style="font-size:12px;color:#767b85;margin-top:6px;"></div>
+      <label id="promo-video-remove-wrap" style="display:none;font-size:12.5px;margin-top:4px;"><input type="checkbox" id="promo-video-remove" style="width:auto;margin-right:6px;">Quitar el video actual</label>
+    </div>
+    <div class="field"><label>Vigencia (la promoción aparece y desaparece sola en estas fechas)</label>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <div style="flex:1;"><div style="font-size:11.5px;color:#767b85;">Desde</div><input type="date" id="promo-start"></div>
+        <div style="flex:1;"><div style="font-size:11.5px;color:#767b85;">Hasta</div><input type="date" id="promo-end"></div>
+      </div>
+    </div>
+    <div class="field"><label>¿Para quién es?</label>
+      <div style="font-size:12.5px;line-height:1.9;">
+        <label style="display:block;"><input type="checkbox" id="promo-suc-todas" style="width:auto;margin-right:6px;" checked onchange="promoSucToggleTodas()">Todas las sucursales</label>
+        <label style="margin-right:14px;"><input type="checkbox" class="promo-suc" value="Torreón" style="width:auto;margin-right:4px;" onchange="promoSucToggle()">Torreón</label>
+        <label style="margin-right:14px;"><input type="checkbox" class="promo-suc" value="Gómez Palacio" style="width:auto;margin-right:4px;" onchange="promoSucToggle()">Gómez Palacio</label>
+        <label style="margin-right:14px;"><input type="checkbox" class="promo-suc" value="Monclova" style="width:auto;margin-right:4px;" onchange="promoSucToggle()">Monclova</label>
+        <label><input type="checkbox" class="promo-suc" value="Piedras Negras" style="width:auto;margin-right:4px;" onchange="promoSucToggle()">Piedras Negras</label>
+      </div>
+    </div>
+    <div id="promo-msg" style="font-size:12.5px;color:#a06a06;"></div>
+    <div class="field">
+      <label><input type="checkbox" id="promo-featured" style="width:auto; margin-right:6px;">Marcar como "Promoción del mes"</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-promo')">Cancelar</button>
+      <button class="btn-dark" id="promo-save-btn" onclick="savePromo()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-partido">
+  <div class="modal-box">
+    <h2 id="partido-modal-title">Agregar partido</h2>
+    <input type="hidden" id="partido-edit-id">
+    <div class="field"><label>Deporte</label>
+      <select id="partido-deporte" onchange="partidoDeporteCambio()">
+        <option>Fútbol</option>
+        <option>Fútbol rápido</option>
+        <option>Voleibol</option>
+        <option>Básquetbol</option>
+        <option>Béisbol</option>
+        <option>Softbol</option>
+        <option>Fútbol americano</option>
+        <option>Pádel / Tenis</option>
+        <option>Boliche</option>
+        <option>Otro</option>
+      </select>
+    </div>
+    <div class="field"><label>Nuestro equipo (nombre oficial)</label>
+      <input type="text" id="partido-equipo" list="partido-equipos-dl" placeholder="Ej. Catosa F.C., Catosa Voly, Catosa Titanes">
+      <datalist id="partido-equipos-dl"></datalist>
+    </div>
+    <div class="field"><label>Rival</label><input type="text" id="partido-rival" placeholder="Ej. Industrias del Norte"></div>
+    <div style="display:flex;gap:10px;">
+      <div class="field" style="flex:1.2;"><label>Fecha</label><input type="date" id="partido-fecha"></div>
+      <div class="field" style="flex:1;"><label>Hora (opcional)</label><input type="time" id="partido-hora"></div>
+    </div>
+    <div id="partido-fecha-vieja" style="font-size:12px;color:#a06a06;margin:-6px 0 8px;display:none;"></div>
+    <div class="field"><label>Lugar / cancha (opcional)</label><input type="text" id="partido-lugar" placeholder="Ej. Unidad Deportiva Torreón"></div>
+    <div class="field">
+      <label><input type="checkbox" id="partido-jugado" style="width:auto; margin-right:6px;" onchange="togglePartidoResultado()">Ya se jugó</label>
+    </div>
+    <div class="field" id="partido-resultado-field">
+      <label>Marcador</label>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <input type="number" id="partido-m1" min="0" placeholder="Catosa" style="flex:1;">
+        <span>-</span>
+        <input type="number" id="partido-m2" min="0" placeholder="Rival" style="flex:1;">
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-partido')">Cancelar</button>
+      <button class="btn-dark" onclick="savePartido()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-social">
+  <div class="modal-box">
+    <h2 id="social-modal-title">Agregar contenido</h2>
+    <input type="hidden" id="social-edit-id">
+    <div class="field">
+      <label>Liga de la publicación (la de un post o video específico, no el perfil)</label>
+      <input type="text" id="social-url" placeholder="Pega aquí la liga" oninput="socialUrlCambio()">
+      <div id="social-url-hint" style="font-size:12px;margin-top:5px;color:#767b85;"></div>
+    </div>
+    <div class="field"><label>Título</label><input type="text" id="social-titulo" placeholder="Ej. Así vibramos en el torneo interno"></div>
+    <div class="field"><label>Plataforma (se detecta sola)</label>
+      <select id="social-plataforma">
+        <option>Instagram</option><option>Facebook</option><option>TikTok</option><option>YouTube</option><option>LinkedIn</option><option>X</option><option>Otro</option>
+      </select>
+    </div>
+    <div class="field"><label>Descripción corta (opcional)</label><textarea id="social-desc" placeholder="Ej. Mira cómo celebramos el aniversario de la sucursal"></textarea></div>
+    <div class="field">
+      <label style="display:block;margin-bottom:6px;"><input type="checkbox" id="social-destacado" style="width:auto;margin-right:6px;">⭐ Fijar arriba (aparece primero)</label>
+      <label style="display:block;"><input type="checkbox" id="social-activo" style="width:auto;margin-right:6px;" checked>Visible en la app</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-social')">Cancelar</button>
+      <button class="btn-dark" onclick="saveSocial()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+
+<div class="modal-overlay" id="modal-faq">
+  <div class="modal-box">
+    <h2 id="faq-modal-title">Nueva pregunta</h2>
+    <input type="hidden" id="faq-edit-id">
+    <div class="field"><label>Categoría</label><input type="text" id="faq-categoria" placeholder="Ej. Nómina y pagos"></div>
+    <div class="field"><label>Pregunta</label><input type="text" id="faq-pregunta" placeholder="Ej. ¿Cuándo se paga la nómina?"></div>
+    <div class="field"><label>Respuesta</label><textarea id="faq-respuesta" placeholder="Escribe la respuesta que verá el colaborador..."></textarea></div>
+    <div class="field"><label>Orden (menor número aparece primero)</label><input type="number" id="faq-orden" value="1"></div>
+    <div class="field">
+      <label><input type="checkbox" id="faq-activo" style="width:auto; margin-right:6px;" checked>Activa (visible en la app)</label>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-faq')">Cancelar</button>
+      <button class="btn-dark" onclick="saveFaq()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-caso">
+  <div class="modal-box">
+    <h2>Responder caso</h2>
+    <input type="hidden" id="caso-edit-id">
+    <div class="field"><label>Colaborador</label><input type="text" id="caso-nombre" disabled></div>
+    <div class="field"><label>Categoría / pregunta</label><input type="text" id="caso-pregunta" disabled></div>
+    <div class="field"><label>Comentario del colaborador</label><textarea id="caso-nota" disabled></textarea></div>
+    <div class="field"><label>Respuesta de RH/Gerencia</label><textarea id="caso-respuesta" placeholder="Escribe la respuesta para el colaborador..."></textarea></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-caso')">Cancelar</button>
+      <button class="btn-dark" onclick="resolverCaso()">Marcar como resuelto</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-encuesta">
+  <div class="modal-box" style="width:720px;max-width:95vw;max-height:92vh;overflow:auto;">
+    <h2 id="enc-modal-title">Nueva encuesta</h2>
+    <input type="hidden" id="enc-edit-id">
+    <div id="enc-aviso" style="display:none;background:#fff4de;border-radius:10px;padding:10px 12px;font-size:12.5px;color:#7a5200;margin-bottom:12px;"></div>
+    <div class="field"><label>Título</label><input type="text" id="enc-titulo" placeholder="Ej. Clima laboral"></div>
+    <div class="field"><label>Descripción (opcional)</label><input type="text" id="enc-desc" placeholder="Ej. Contesta en 1 minuto"></div>
+    <div style="display:flex;gap:12px;">
+      <div class="field" style="flex:1;"><label>Puntos por contestarla</label><input type="number" id="enc-puntos" value="20" min="0"></div>
+      <div class="field" style="flex:1;"><label>Se cierra el (opcional)</label><input type="date" id="enc-cierre"></div>
+    </div>
+    <div id="enc-builder"></div>
+    <div id="enc-add-btns" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 4px;">
+      <span style="font-size:12.5px;color:#767b85;align-self:center;">Agregar pregunta:</span>
+      <button class="btn-outline" onclick="encAgregar('opcion')">Opción múltiple</button>
+      <button class="btn-outline" onclick="encAgregar('casillas')">Casillas</button>
+      <button class="btn-outline" onclick="encAgregar('escala')">Escala 1-5</button>
+      <button class="btn-outline" onclick="encAgregar('texto')">Respuesta abierta</button>
+    </div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-encuesta')">Cancelar</button>
+      <button class="btn-dark" onclick="saveEncuesta()">Publicar</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-encuesta-res">
+  <div class="modal-box">
+    <h2 id="encres-title">Resultados</h2>
+    <div id="encres-body" style="font-size:13px; max-height:60vh; overflow:auto;"></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-encuesta-res')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+var SUPABASE_URL = 'https://cadmrfhhvdgyxcqabond.supabase.co';
+var SUPABASE_KEY = 'sb_publishable_pJ_qf4mGkDXIMNfOsunfhg_XHRdYoB8';
+var supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+var users = [];
+
+var lessons = [];
+
+var questions = [
+  {id:1, categoria:'Seguridad', pregunta:'¿Cada cuánto debe revisarse la presión de los frenos de aire?', puntos:10},
+  {id:2, categoria:'Conocimiento de camiones', pregunta:'¿Qué componente regula la mezcla aire-combustible?', puntos:10},
+  {id:3, categoria:'Procesos de taller', pregunta:'¿Cuál es el primer paso al abrir una orden de servicio?', puntos:10}
+];
+
+// El catálogo de premios ahora vive en Supabase (tabla "premios"), ver más abajo.
+var prizes = [];
+
+var nextUserId = 6, nextLessonId = 6, nextQuestionId = 4;
+
+function goToSection(name) {
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.getElementById('section-' + name).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.section === name));
+  var titles = {
+    dashboard: ['Dashboard', 'Resumen general de la app de capacitación'],
+    usuarios: ['Usuarios y puntos', 'Consulta y ajusta el rol o los puntos de cualquier colaborador'],
+    aprender: ['Aprender / Contenido', 'Administra las lecciones de cada categoría'],
+    trivias: ['Trivias y preguntas', 'Crea y edita las preguntas del juego'],
+    premios: ['Premios / Tienda', 'Administra el catálogo de premios canjeables'],
+    promociones: ['Promociones y ofertas', 'Administra los flyers que el personal descarga para sus historias'],
+    sociales: ['Sociales', 'Resultados deportivos y contenido social para el personal'],
+    bot: ['Bot / Ayuda', 'Preguntas frecuentes y casos escalados a RH/Gerencia'],
+    buzon: ['Buzón / Encuestas', 'Encuestas de opción múltiple y sugerencias del personal'],
+    accesos: ['Accesos', 'Aprueba o rechaza los registros nuevos de colaboradores'],
+    terminos: ['Términos y condiciones', 'Lo que aceptan los colaboradores al entrar'],
+    avisos: ['Avisos y ausencias', 'Comunicados oficiales y vacaciones avisadas por el personal'],
+    reconocimientos: ['Reconocimientos', 'Empleado del Mes y Empleado del Año']
+  };
+  document.getElementById('page-title').textContent = titles[name][0];
+  document.getElementById('page-sub').textContent = titles[name][1];
+}
+
+function rolePillClass(rol) { return 'pill pill-' + rol; }
+function roleLabel(rol) {
+  return rol === 'operativo' ? 'Operativo' : rol === 'vendedor' ? 'Vendedor/Asesor' : 'Administrativo';
+}
+
+async function refreshUsers() {
+  var res = await supabaseClient.from('usuarios').select('id,nombre,correo,departamento,rol,sucursal,puntos,nivel,colaborador_id,auth_user_id,es_jefe').order('nombre', { ascending: true }).limit(1000);
+  if (res.error) { alert('No se pudieron cargar los usuarios: ' + res.error.message); return; }
+  users = res.data || [];
+  renderUsers();
+}
+
+function renderUsers() {
+  var search = document.getElementById('user-search').value.toLowerCase();
+  var roleFilter = document.getElementById('user-role-filter').value;
+  var deptFilter = document.getElementById('user-dept-filter').value;
+  var tbody = document.getElementById('users-tbody');
+  tbody.innerHTML = '';
+  var lista = users.filter(function(u) {
+    var matchSearch = (u.nombre || '').toLowerCase().indexOf(search) !== -1 || (u.correo || '').toLowerCase().indexOf(search) !== -1;
+    var matchRole = (roleFilter === 'todos') || (u.rol === roleFilter);
+    var matchDept = (deptFilter === 'todos') || ((u.departamento || 'Sin asignar') === deptFilter);
+    return matchSearch && matchRole && matchDept;
+  });
+  lista.forEach(function(u) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td>' + bzEsc(u.nombre) + (u.es_jefe ? ' <span title="Jefe de departamento">👔</span>' : '') + '<div style="font-size:11px;color:#9aa1ab;">' + bzEsc(u.correo || 'sin correo') + '</div></td>' +
+      '<td>' + bzEsc(u.departamento || 'Sin asignar') + '</td>' +
+      '<td><span class="' + rolePillClass(u.rol) + '">' + roleLabel(u.rol) + '</span></td>' +
+      '<td>' + bzEsc(u.sucursal || '—') + '</td>' +
+      '<td>' + (u.puntos || 0).toLocaleString() + '</td>' +
+      '<td>' + bzEsc(u.nivel || '') + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openUserModal(\'' + u.id + '\')">Editar</button></td>';
+    tbody.appendChild(tr);
+  });
+  if (!lista.length) tbody.innerHTML = '<tr><td colspan="7" style="color:#9aa1ab;">Sin resultados.</td></tr>';
+}
+
+function openUserAddModal() {
+  document.getElementById('new-user-name').value = '';
+  document.getElementById('new-user-dept').value = 'Sin asignar';
+  document.getElementById('new-user-role').value = 'operativo';
+  document.getElementById('new-user-branch').value = '';
+  document.getElementById('new-user-points').value = 0;
+  openModal('modal-user-add');
+}
+
+async function saveNewUser() {
+  var nombre = document.getElementById('new-user-name').value.trim();
+  if (!nombre) { alert('Escribe el nombre del colaborador.'); return; }
+  var maxId = users.reduce(function(m, u) { return Math.max(m, u.colaborador_id || 0); }, 0);
+  var ins = await supabaseClient.from('usuarios').insert({
+    nombre: nombre,
+    departamento: document.getElementById('new-user-dept').value,
+    rol: document.getElementById('new-user-role').value,
+    sucursal: document.getElementById('new-user-branch').value || null,
+    puntos: parseInt(document.getElementById('new-user-points').value) || 0,
+    nivel: 'Bronce',
+    colaborador_id: maxId + 1
+  });
+  if (ins.error) { alert('No se pudo agregar: ' + ins.error.message); return; }
+  closeModal('modal-user-add');
+  await refreshUsers();
+}
+
+function openUserModal(id) {
+  var u = users.find(function(x) { return x.id === id; });
+  if (!u) return;
+  document.getElementById('user-edit-id').value = u.id;
+  document.getElementById('user-edit-name').value = u.nombre;
+  document.getElementById('user-edit-mail').value = u.correo || '';
+  document.getElementById('user-edit-dept').value = u.departamento || 'Sin asignar';
+  document.getElementById('user-edit-role').value = u.rol || 'operativo';
+  document.getElementById('user-edit-branch').value = u.sucursal || '';
+  document.getElementById('user-edit-points').value = u.puntos || 0;
+  document.getElementById('user-edit-jefe').checked = !!u.es_jefe;
+  openModal('modal-user');
+}
+
+async function saveUser() {
+  var id = document.getElementById('user-edit-id').value;
+  var u = users.find(function(x) { return x.id === id; });
+  var nombre = document.getElementById('user-edit-name').value.trim();
+  var correo = document.getElementById('user-edit-mail').value.trim().toLowerCase();
+  if (nombre.length < 4) { alert('Escribe el nombre completo.'); return; }
+  if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { alert('El correo no es válido.'); return; }
+  if (correo && users.some(function(x) { return x.id !== id && (x.correo || '').toLowerCase() === correo; })) {
+    alert('Ese correo ya lo tiene otro colaborador.'); return;
+  }
+  var cambios = {
+    nombre: nombre,
+    correo: correo || null,
+    departamento: document.getElementById('user-edit-dept').value,
+    rol: document.getElementById('user-edit-role').value,
+    sucursal: document.getElementById('user-edit-branch').value || null,
+    puntos: parseInt(document.getElementById('user-edit-points').value) || 0,
+    es_jefe: document.getElementById('user-edit-jefe').checked
+  };
+  // Si cambia el correo, su cuenta anterior se desliga; entrará con el correo nuevo.
+  if ((u.correo || '').toLowerCase() !== correo) cambios.auth_user_id = null;
+  var upd = await supabaseClient.from('usuarios').update(cambios).eq('id', id);
+  if (upd.error) { alert('No se pudo guardar: ' + upd.error.message); return; }
+  closeModal('modal-user');
+  await refreshUsers();
+}
+
+async function refreshLessons() {
+  var res = await supabaseClient.from('lecciones').select('*').order('categoria', { ascending: true }).order('orden', { ascending: true }).order('creado_en', { ascending: true });
+  if (res.error) { alert('No se pudieron cargar las lecciones. ¿Corriste supabase-aprender.sql? ' + res.error.message); return; }
+  lessons = res.data || [];
+  renderLessons();
+}
+
+function lessonContenidoTxt(l) {
+  var t = [];
+  if (l.contenido) t.push('📝 Texto');
+  if (l.media_tipo === 'video') t.push('🎬 Video');
+  if (l.media_tipo === 'pdf') t.push('📄 PDF');
+  if (l.media_tipo === 'imagen') t.push('🖼️ Imagen');
+  if (l.enlace) t.push('🔗 Enlace');
+  return t.join(' · ') || '—';
+}
+
+function renderLessons() {
+  var cats = [];
+  lessons.forEach(function(l) { if (cats.indexOf(l.categoria) === -1) cats.push(l.categoria); });
+  var dl = document.getElementById('lesson-cats');
+  if (dl) dl.innerHTML = cats.map(function(c) { return '<option value="' + bzEsc(c) + '"></option>'; }).join('');
+  var container = document.getElementById('lessons-container');
+  container.innerHTML = '';
+  if (!cats.length) { container.innerHTML = '<p style="color:#9aa1ab;font-size:13px;">Todavía no hay lecciones. Toca "+ Agregar lección".</p>'; return; }
+  cats.forEach(function(cat) {
+    var block = document.createElement('div');
+    block.className = 'category-block';
+    var rows = lessons.filter(function(l) { return l.categoria === cat; }).map(function(l) {
+      var pub = l.estado === 'publicada';
+      return '<tr><td>' + bzEsc(l.titulo) + '</td><td>' + lessonContenidoTxt(l) + '</td><td>+' + (l.puntos || 0) + '</td>' +
+        '<td>' + (pub ? '<span style="color:#1e6a49;">Publicada</span>' : '<span style="color:#a06a06;">Borrador</span>') + '</td>' +
+        '<td class="row-actions"><button class="link-btn" onclick="openLessonModal(\'' + l.id + '\')">Editar</button>' +
+        '<button class="link-btn danger" onclick="deleteLesson(\'' + l.id + '\')">Eliminar</button></td></tr>';
+    }).join('');
+    block.innerHTML = '<h3>' + bzEsc(cat) + '</h3><table><thead><tr><th>Título</th><th>Contenido</th><th>Puntos</th><th>Estado</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>';
+    container.appendChild(block);
+  });
+}
+
+function openLessonModal(id) {
+  document.getElementById('lesson-edit-id').value = id || '';
+  document.getElementById('lesson-file').value = '';
+  document.getElementById('lesson-file-remove').checked = false;
+  document.getElementById('lesson-msg').textContent = '';
+  var cur = document.getElementById('lesson-file-current');
+  var rw = document.getElementById('lesson-file-remove-wrap');
+  if (id) {
+    var l = lessons.find(function(x) { return x.id === id; });
+    document.getElementById('lesson-modal-title').textContent = 'Editar lección';
+    document.getElementById('lesson-cat').value = l.categoria || '';
+    document.getElementById('lesson-title').value = l.titulo || '';
+    document.getElementById('lesson-text').value = l.contenido || '';
+    document.getElementById('lesson-link').value = l.enlace || '';
+    document.getElementById('lesson-points').value = l.puntos || 10;
+    document.getElementById('lesson-status').value = l.estado || 'borrador';
+    cur.textContent = l.media_path ? 'Archivo actual: ' + l.media_tipo + ' (' + l.media_path.split('/').pop() + '). Si eliges otro, lo reemplaza.' : 'Sin archivo.';
+    rw.style.display = l.media_path ? 'block' : 'none';
+  } else {
+    document.getElementById('lesson-modal-title').textContent = 'Agregar lección';
+    ['lesson-cat', 'lesson-title', 'lesson-text', 'lesson-link'].forEach(function(i) { document.getElementById(i).value = ''; });
+    document.getElementById('lesson-points').value = 10;
+    document.getElementById('lesson-status').value = 'borrador';
+    cur.textContent = '';
+    rw.style.display = 'none';
+  }
+  openModal('modal-lesson');
+}
+
+async function saveLesson() {
+  var id = document.getElementById('lesson-edit-id').value;
+  var old = id ? lessons.find(function(x) { return x.id === id; }) : null;
+  var categoria = document.getElementById('lesson-cat').value.trim();
+  var titulo = document.getElementById('lesson-title').value.trim();
+  if (!categoria || !titulo) { alert('Pon categoría y título.'); return; }
+  var enlace = document.getElementById('lesson-link').value.trim();
+  if (enlace && !/^https?:\/\//i.test(enlace)) { alert('El enlace debe empezar con http:// o https://'); return; }
+  var row = {
+    categoria: categoria,
+    titulo: titulo,
+    contenido: document.getElementById('lesson-text').value.trim() || null,
+    enlace: enlace || null,
+    puntos: parseInt(document.getElementById('lesson-points').value) || 0,
+    estado: document.getElementById('lesson-status').value
+  };
+  var btn = document.getElementById('lesson-save-btn'), msg = document.getElementById('lesson-msg');
+  var file = document.getElementById('lesson-file').files[0];
+  var borrarViejo = null;
+  btn.disabled = true;
+  try {
+    if (file) {
+      if (file.size > 50 * 1024 * 1024) { alert('El archivo pesa más de 50 MB. Para videos largos sube el video a YouTube (no listado) y pega el enlace.'); return; }
+      var tipo = file.type.indexOf('video/') === 0 ? 'video' : file.type === 'application/pdf' ? 'pdf' : file.type.indexOf('image/') === 0 ? 'imagen' : null;
+      if (!tipo) { alert('Formato no admitido. Usa video, PDF o imagen.'); return; }
+      var path = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) + '/' + file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+      msg.textContent = 'Subiendo archivo… no cierres esta ventana.';
+      var up = await supabaseClient.storage.from('lecciones').upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) { alert('No se pudo subir el archivo: ' + up.error.message); return; }
+      row.media_path = path; row.media_tipo = tipo;
+      if (old && old.media_path) borrarViejo = old.media_path;
+    } else if (old && document.getElementById('lesson-file-remove').checked && old.media_path) {
+      row.media_path = null; row.media_tipo = null; borrarViejo = old.media_path;
+    }
+    var r = id ? await supabaseClient.from('lecciones').update(row).eq('id', id)
+               : await supabaseClient.from('lecciones').insert(row);
+    if (r.error) { alert('No se pudo guardar: ' + r.error.message); return; }
+    if (borrarViejo) await supabaseClient.storage.from('lecciones').remove([borrarViejo]);
+    closeModal('modal-lesson');
+    await refreshLessons();
+  } finally {
+    btn.disabled = false; msg.textContent = '';
+  }
+}
+
+async function deleteLesson(id) {
+  var l = lessons.find(function(x) { return x.id === id; });
+  if (!l || !confirm('¿Eliminar la lección "' + l.titulo + '"? No se puede deshacer.')) return;
+  if (l.media_path) await supabaseClient.storage.from('lecciones').remove([l.media_path]);
+  var d = await supabaseClient.from('lecciones').delete().eq('id', id);
+  if (d.error) { alert('No se pudo eliminar: ' + d.error.message); return; }
+  await refreshLessons();
+}
+
+function renderQuestions() {
+  var tbody = document.getElementById('questions-tbody');
+  tbody.innerHTML = '';
+  questions.forEach(function(q) {
+    var tr = document.createElement('tr');
+    tr.innerHTML = '<td>' + q.categoria + '</td><td>' + q.pregunta + '</td><td>+' + q.puntos + ' pts</td>' +
+      '<td class="row-actions"><button class="link-btn danger" onclick="deleteQuestion(' + q.id + ')">Eliminar</button></td>';
+    tbody.appendChild(tr);
+  });
+}
+
+function openQuestionModal() {
+  document.getElementById('q-text').value = '';
+  ['q-opt-0','q-opt-1','q-opt-2','q-opt-3'].forEach(function(id) { document.getElementById(id).value = ''; });
+  document.getElementById('q-points').value = 10;
+  openModal('modal-question');
+}
+
+function saveQuestion() {
+  var opts = [
+    document.getElementById('q-opt-0').value,
+    document.getElementById('q-opt-1').value,
+    document.getElementById('q-opt-2').value,
+    document.getElementById('q-opt-3').value
+  ];
+  questions.push({
+    id: nextQuestionId++,
+    categoria: document.getElementById('q-cat').value,
+    pregunta: document.getElementById('q-text').value || 'Nueva pregunta',
+    opciones: opts,
+    puntos: parseInt(document.getElementById('q-points').value) || 10
+  });
+  closeModal('modal-question');
+  renderQuestions();
+}
+
+function deleteQuestion(id) {
+  questions = questions.filter(function(q) { return q.id !== id; });
+  renderQuestions();
+}
+
+async function loadPrizes() {
+  try {
+    var res = await supabaseClient.from('premios').select('*').order('categoria', { ascending: true }).order('orden', { ascending: true });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshPrizes() {
+  prizes = await loadPrizes();
+  renderPrizes();
+}
+
+function renderPrizes() {
+  var grid = document.getElementById('prizes-grid');
+  grid.innerHTML = '';
+  var porCategoria = {};
+  var categorias = [];
+  prizes.forEach(function(p) {
+    if (!porCategoria[p.categoria]) { porCategoria[p.categoria] = []; categorias.push(p.categoria); }
+    porCategoria[p.categoria].push(p);
+  });
+  categorias.forEach(function(cat) {
+    var head = document.createElement('div');
+    head.style.cssText = 'flex-basis:100%; font-weight:700; font-size:13px; margin:14px 0 6px;';
+    head.textContent = cat;
+    grid.appendChild(head);
+    porCategoria[cat].forEach(function(p) {
+      var pillClass = p.activo ? 'pill-activo' : 'pill-agotado';
+      var pillLabel = p.activo ? 'Activo' : 'Inactivo';
+      var card = document.createElement('div');
+      card.className = 'prize-admin-card';
+      var stockTxt = p.stock == null ? '<span style="color:#9aa1ab;">Sin límite</span>' : (p.stock <= 0 ? '<span style="color:#c0392b;font-weight:700;">Agotado</span>' : (p.stock <= 3 ? '<span style="color:#a06a06;font-weight:700;">Quedan ' + p.stock + '</span>' : 'Inventario: ' + p.stock));
+      var visual = p.imagen_url ? '<img src="' + escAttr(p.imagen_url) + '" style="width:80px;height:80px;object-fit:cover;border-radius:10px;display:block;margin:0 auto 6px;">' : '<div class="icon">' + bzEsc(p.icono || '🎁') + '</div>';
+      card.innerHTML = visual +
+        '<div class="name">' + bzEsc(p.nombre) + '</div>' +
+        '<div style="font-size:11.5px;margin-bottom:4px;">' + stockTxt + '</div>' +
+        '<div class="cost">' + p.costo_puntos.toLocaleString() + ' pts</div>' +
+        (p.valor_referencia ? '<div style="font-size:11px; color:#9aa1ab; margin-bottom:6px;">' + p.valor_referencia + '</div>' : '') +
+        '<span class="pill ' + pillClass + '">' + pillLabel + '</span><br><br>' +
+        '<button class="link-btn" onclick="openPrizeEditModal(\'' + p.id + '\')">Editar</button> ' +
+        '<button class="link-btn danger" onclick="deletePrize(\'' + p.id + '\')">Eliminar</button>';
+      grid.appendChild(card);
+    });
+  });
+}
+
+var prizeImagenNueva = null;
+// Reduce la imagen a 480 px y la guarda comprimida (unos 30-60 KB) para que la app cargue rápido.
+function handlePrizeImage(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var max = 480, r = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * r); c.height = Math.round(img.height * r);
+      var ctx = c.getContext('2d');
+      ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      prizeImagenNueva = c.toDataURL('image/jpeg', 0.82);
+      var pv = document.getElementById('prize-image-preview');
+      pv.src = prizeImagenNueva; pv.style.display = 'block';
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function openPrizeModal() {
+  document.getElementById('prize-modal-title').textContent = 'Agregar premio';
+  document.getElementById('prize-edit-id').value = '';
+  document.getElementById('prize-categoria').value = 'Souvenirs e indumentaria';
+  document.getElementById('prize-icon').value = '';
+  document.getElementById('prize-name').value = '';
+  document.getElementById('prize-cost').value = 500;
+  document.getElementById('prize-ref').value = '';
+  document.getElementById('prize-activo').checked = true;
+  document.getElementById('prize-stock').value = '';
+  prizeImagenNueva = null;
+  document.getElementById('prize-image-input').value = '';
+  document.getElementById('prize-image-preview').style.display = 'none';
+  document.getElementById('prize-image-remove-wrap').style.display = 'none';
+  document.getElementById('prize-image-remove').checked = false;
+  openModal('modal-prize');
+}
+
+function openPrizeEditModal(id) {
+  var p = prizes.find(function(x) { return String(x.id) === String(id); });
+  if (!p) return;
+  document.getElementById('prize-modal-title').textContent = 'Editar premio';
+  document.getElementById('prize-edit-id').value = p.id;
+  document.getElementById('prize-categoria').value = p.categoria;
+  document.getElementById('prize-icon').value = p.icono;
+  document.getElementById('prize-name').value = p.nombre;
+  document.getElementById('prize-cost').value = p.costo_puntos;
+  document.getElementById('prize-ref').value = p.valor_referencia || '';
+  document.getElementById('prize-activo').checked = !!p.activo;
+  document.getElementById('prize-stock').value = p.stock == null ? '' : p.stock;
+  prizeImagenNueva = null;
+  document.getElementById('prize-image-input').value = '';
+  var pv = document.getElementById('prize-image-preview');
+  pv.src = p.imagen_url || ''; pv.style.display = p.imagen_url ? 'block' : 'none';
+  document.getElementById('prize-image-remove-wrap').style.display = p.imagen_url ? 'block' : 'none';
+  document.getElementById('prize-image-remove').checked = false;
+  openModal('modal-prize');
+}
+
+async function savePrize() {
+  var id = document.getElementById('prize-edit-id').value;
+  var row = {
+    categoria: document.getElementById('prize-categoria').value,
+    icono: document.getElementById('prize-icon').value || '🎁',
+    nombre: document.getElementById('prize-name').value || 'Nuevo premio',
+    costo_puntos: parseInt(document.getElementById('prize-cost').value, 10) || 0,
+    valor_referencia: document.getElementById('prize-ref').value || null,
+    activo: document.getElementById('prize-activo').checked,
+    stock: document.getElementById('prize-stock').value === '' ? null : Math.max(0, parseInt(document.getElementById('prize-stock').value, 10) || 0)
+  };
+  if (prizeImagenNueva) row.imagen_url = prizeImagenNueva;
+  else if (document.getElementById('prize-image-remove').checked) row.imagen_url = null;
+  try {
+    if (id) {
+      var upd = await supabaseClient.from('premios').update(row).eq('id', id);
+      if (upd.error) throw upd.error;
+    } else {
+      var ins = await supabaseClient.from('premios').insert(row);
+      if (ins.error) throw ins.error;
+    }
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ¿Corriste supabase-avisos-stock.sql? ' + (e.message || ''));
+    return;
+  }
+  closeModal('modal-prize');
+  await refreshPrizes();
+}
+
+async function deletePrize(id) {
+  try {
+    var res = await supabaseClient.from('premios').delete().eq('id', id);
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshPrizes();
+}
+
+// ===== Canjes =====
+var canjes = [];
+
+async function loadCanjes() {
+  try {
+    var res = await supabaseClient.from('canjes').select('*').order('creado_en', { ascending: false });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshCanjes() {
+  canjes = await loadCanjes();
+  renderCanjes();
+}
+
+function renderCanjes() {
+  var tbody = document.getElementById('canjes-tbody');
+  if (!tbody) return;
+  if (!canjes.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">Todavía no hay canjes.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = canjes.map(function(c) {
+    var fecha = c.creado_en ? new Date(c.creado_en).toLocaleDateString('es-MX') : '';
+    var estadoTxt = c.estado === 'entregado'
+      ? '<span style="color:#1e6a49;">Entregado</span>'
+      : '<span style="color:#a06a06;">Pendiente</span>';
+    var accion = c.estado === 'entregado' ? '' : '<button class="link-btn" onclick="marcarCanjeEntregado(' + c.id + ')">Marcar entregado</button>';
+    return '<tr><td>' + bzEsc(c.nombre || 'Colaborador #' + c.colaborador_id) + '</td>' +
+      '<td>' + bzEsc(c.premio_nombre || '') + '</td>' +
+      '<td>' + (c.costo_puntos || 0).toLocaleString() + '</td>' +
+      '<td>' + fecha + '</td>' +
+      '<td>' + estadoTxt + '</td>' +
+      '<td class="row-actions">' + accion + '</td></tr>';
+  }).join('');
+}
+
+async function marcarCanjeEntregado(id) {
+  try {
+    var upd = await supabaseClient.from('canjes').update({ estado: 'entregado', entregado_en: new Date().toISOString() }).eq('id', id);
+    if (upd.error) throw upd.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo actualizar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshCanjes();
+}
+
+var DEFAULT_PROMOS = [
+  {
+    id:'default-1', marca:'Catosa', titulo:'Julio: Mes de Frenos',
+    desc:'5% en refacciones · 10% en compra + instalación',
+    dates:'Válido del 1 al 31 de julio', img:'promo-catosa-julio-thumb.jpg', featured:true
+  },
+  {
+    id:'default-2', marca:'Valvoline', titulo:'Promociones Mundial 2026',
+    desc:'Balón, gorra/playera o silla de camping según tu compra',
+    dates:'Del 11 de junio al 21 de julio', img:'promo-valvoline-mundial-thumb.jpg', featured:false
+  }
+];
+
+// Las promociones ahora viven en Supabase (tabla "promociones") en vez de
+// localStorage, así los cambios se ven en todos los dispositivos.
+var promos = DEFAULT_PROMOS.slice();
+var pendingPromoImage = null;
+var promoSyncError = false;
+
+function fmtFecha(iso) {
+  if (!iso) return '';
+  var p = iso.split('-');
+  return p[2] + '/' + p[1] + '/' + p[0];
+}
+
+function hoyISO() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function promoEstado(p) {
+  var h = hoyISO();
+  if (p.fecha_fin && p.fecha_fin < h) return 'vencida';
+  if (p.fecha_inicio && p.fecha_inicio > h) return 'programada';
+  return 'vigente';
+}
+
+function mapPromoFromDb(r) {
+  var dates = r.fechas || '';
+  if (r.fecha_inicio && r.fecha_fin) dates = 'Del ' + fmtFecha(r.fecha_inicio) + ' al ' + fmtFecha(r.fecha_fin);
+  else if (r.fecha_fin) dates = 'Hasta el ' + fmtFecha(r.fecha_fin);
+  else if (r.fecha_inicio) dates = 'Desde el ' + fmtFecha(r.fecha_inicio);
+  return {
+    id: r.id,
+    marca: r.marca,
+    titulo: r.titulo,
+    desc: r.descripcion || '',
+    dates: dates,
+    img: r.imagen_url || r.miniatura_url || 'promo-catosa-julio-thumb.jpg',
+    featured: !!r.destacada,
+    video_path: r.video_path || null,
+    fecha_inicio: r.fecha_inicio || null,
+    fecha_fin: r.fecha_fin || null,
+    sucursales: r.sucursales || []
+  };
+}
+
+async function loadPromosFromDb() {
+  try {
+    var res = await supabaseClient.from('promociones').select('*').order('creado_en', { ascending: true });
+    if (res.error) { console.error(res.error); promoSyncError = true; return DEFAULT_PROMOS.slice(); }
+    promoSyncError = false;
+    if (!res.data || !res.data.length) return [];
+    return res.data.map(mapPromoFromDb);
+  } catch (e) {
+    console.error(e);
+    promoSyncError = true;
+    return DEFAULT_PROMOS.slice();
+  }
+}
+
+async function refreshPromos() {
+  promos = await loadPromosFromDb();
+  renderPromos();
+}
+
+function renderPromos() {
+  var grid = document.getElementById('promo-admin-grid');
+  var warning = promoSyncError
+    ? '<p style="grid-column:1/-1; font-size:12px; color:#b23b3b;">No se pudo conectar con Supabase; mostrando datos de respaldo. Revisa tu conexión y recarga.</p>'
+    : '';
+  grid.innerHTML = warning + promos.map(function(p) {
+    var est = promoEstado(p);
+    var chip = est === 'vencida' ? '<span style="color:#9c2f2b;">● Vencida</span>' : est === 'programada' ? '<span style="color:#3a78c9;">● Programada</span>' : '<span style="color:#1e6a49;">● Vigente</span>';
+    var suc = p.sucursales && p.sucursales.length ? p.sucursales.join(', ') : 'Todas las sucursales';
+    return '<div class="promo-admin-card"' + (est === 'vencida' ? ' style="opacity:.6;"' : '') + '>' +
+      (p.featured ? '<span class="promo-admin-featured-badge">⭐ Del mes</span>' : '') +
+      '<img class="promo-admin-img" src="' + p.img + '" alt="">' +
+      '<div class="promo-admin-body">' +
+        '<div class="promo-admin-brand">' + bzEsc(p.marca) + '</div>' + (p.video_path ? ' <span style="font-size:11px;">🎬 Con video</span>' : '') +
+        '<div class="promo-admin-title">' + bzEsc(p.titulo) + '</div>' +
+        '<div class="promo-admin-desc">' + bzEsc(p.desc) + '</div>' +
+        '<div class="promo-admin-dates">' + bzEsc(p.dates) + ' · ' + chip + '<br>📍 ' + bzEsc(suc) + '</div>' +
+        '<div class="promo-admin-actions">' +
+          '<button class="link-btn" onclick="openPromoEditModal(\'' + p.id + '\')">Editar</button>' +
+          '<button class="link-btn danger" onclick="deletePromo(\'' + p.id + '\')">Eliminar</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function handlePromoImage(input) {
+  if (!input.files || !input.files[0]) return;
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    pendingPromoImage = e.target.result;
+    var preview = document.getElementById('promo-image-preview');
+    preview.src = pendingPromoImage;
+    preview.style.display = 'block';
+  };
+  reader.readAsDataURL(input.files[0]);
+}
+
+function promoSucToggleTodas() {
+  if (document.getElementById('promo-suc-todas').checked) document.querySelectorAll('.promo-suc').forEach(function(c) { c.checked = false; });
+}
+function promoSucToggle() {
+  var alguna = Array.prototype.some.call(document.querySelectorAll('.promo-suc'), function(c) { return c.checked; });
+  document.getElementById('promo-suc-todas').checked = !alguna;
+}
+function promoSetSucursales(lista) {
+  document.querySelectorAll('.promo-suc').forEach(function(c) { c.checked = lista.indexOf(c.value) !== -1; });
+  promoSucToggle();
+}
+
+function openPromoAddModal() {
+  document.getElementById('promo-modal-title').textContent = 'Agregar promoción';
+  document.getElementById('promo-edit-id').value = '';
+  document.getElementById('promo-marca').value = '';
+  document.getElementById('promo-titulo').value = '';
+  document.getElementById('promo-desc').value = '';
+  document.getElementById('promo-start').value = '';
+  document.getElementById('promo-end').value = '';
+  document.getElementById('promo-featured').checked = false;
+  document.getElementById('promo-image-input').value = '';
+  document.getElementById('promo-image-preview').style.display = 'none';
+  document.getElementById('promo-video-input').value = '';
+  document.getElementById('promo-video-current').textContent = '';
+  document.getElementById('promo-video-remove').checked = false;
+  document.getElementById('promo-video-remove-wrap').style.display = 'none';
+  document.getElementById('promo-msg').textContent = '';
+  promoSetSucursales([]);
+  pendingPromoImage = null;
+  openModal('modal-promo');
+}
+
+function openPromoEditModal(id) {
+  var p = promos.find(function(x) { return x.id === id; });
+  if (!p) return;
+  document.getElementById('promo-modal-title').textContent = 'Editar promoción';
+  document.getElementById('promo-edit-id').value = p.id;
+  document.getElementById('promo-marca').value = p.marca;
+  document.getElementById('promo-titulo').value = p.titulo;
+  document.getElementById('promo-desc').value = p.desc;
+  document.getElementById('promo-start').value = p.fecha_inicio || '';
+  document.getElementById('promo-end').value = p.fecha_fin || '';
+  document.getElementById('promo-featured').checked = p.featured;
+  document.getElementById('promo-image-input').value = '';
+  var preview = document.getElementById('promo-image-preview');
+  preview.src = p.img;
+  preview.style.display = 'block';
+  document.getElementById('promo-video-input').value = '';
+  document.getElementById('promo-video-current').textContent = p.video_path ? 'Video actual: ' + p.video_path.split('/').pop() + '. Si eliges otro, lo reemplaza.' : 'Sin video.';
+  document.getElementById('promo-video-remove').checked = false;
+  document.getElementById('promo-video-remove-wrap').style.display = p.video_path ? 'block' : 'none';
+  document.getElementById('promo-msg').textContent = '';
+  promoSetSucursales(p.sucursales || []);
+  pendingPromoImage = null;
+  openModal('modal-promo');
+}
+
+async function savePromo() {
+  var id = document.getElementById('promo-edit-id').value;
+  var old = id ? promos.find(function(x) { return x.id === id; }) : null;
+  var featured = document.getElementById('promo-featured').checked;
+  var ini = document.getElementById('promo-start').value || null;
+  var fin = document.getElementById('promo-end').value || null;
+  if (ini && fin && fin < ini) { alert('La fecha "Hasta" no puede ser antes que "Desde".'); return; }
+  var sucs = Array.prototype.filter.call(document.querySelectorAll('.promo-suc'), function(c) { return c.checked; }).map(function(c) { return c.value; });
+  var fechasTxt = ini && fin ? 'Del ' + fmtFecha(ini) + ' al ' + fmtFecha(fin) : fin ? 'Hasta el ' + fmtFecha(fin) : ini ? 'Desde el ' + fmtFecha(ini) : '';
+  var row = {
+    marca: document.getElementById('promo-marca').value || 'Marca',
+    titulo: document.getElementById('promo-titulo').value || 'Nueva promoción',
+    descripcion: document.getElementById('promo-desc').value,
+    fechas: fechasTxt,
+    fecha_inicio: ini,
+    fecha_fin: fin,
+    sucursales: sucs,
+    destacada: featured
+  };
+  if (pendingPromoImage) {
+    row.imagen_url = pendingPromoImage;
+    row.miniatura_url = pendingPromoImage;
+  }
+  var btn = document.getElementById('promo-save-btn'), msg = document.getElementById('promo-msg');
+  var file = document.getElementById('promo-video-input').files[0];
+  var borrarViejo = null;
+  btn.disabled = true;
+  try {
+    if (file) {
+      if (file.type.indexOf('video/') !== 0) { alert('El archivo debe ser un video.'); return; }
+      if (file.size > 50 * 1024 * 1024) { alert('El video pesa más de 50 MB. Comprímelo o recórtalo (30-60 segundos suele bastar).'); return; }
+      var path = (window.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now())) + '/' + file.name.replace(/[^A-Za-z0-9._-]/g, '_');
+      msg.textContent = 'Subiendo video… no cierres esta ventana.';
+      var up = await supabaseClient.storage.from('promos').upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) { alert('No se pudo subir el video: ' + up.error.message); return; }
+      row.video_path = path;
+      if (old && old.video_path) borrarViejo = old.video_path;
+    } else if (old && old.video_path && document.getElementById('promo-video-remove').checked) {
+      row.video_path = null; borrarViejo = old.video_path;
+    }
+    var savedId = id;
+    if (id) {
+      var upd = await supabaseClient.from('promociones').update(row).eq('id', id);
+      if (upd.error) throw upd.error;
+    } else {
+      var ins = await supabaseClient.from('promociones').insert(row).select().single();
+      if (ins.error) throw ins.error;
+      savedId = ins.data.id;
+    }
+    if (featured && savedId) {
+      var others = await supabaseClient.from('promociones').update({ destacada: false }).neq('id', savedId);
+      if (others.error) throw others.error;
+    }
+    if (borrarViejo) await supabaseClient.storage.from('promos').remove([borrarViejo]);
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ¿Corriste supabase-promos.sql? ' + (e.message || ''));
+    return;
+  } finally {
+    btn.disabled = false; msg.textContent = '';
+  }
+  closeModal('modal-promo');
+  await refreshPromos();
+}
+
+async function deletePromo(id) {
+  var p = promos.find(function(x) { return x.id === id; });
+  if (!confirm('¿Eliminar la promoción "' + (p ? p.titulo : '') + '"?')) return;
+  try {
+    if (p && p.video_path) await supabaseClient.storage.from('promos').remove([p.video_path]);
+    var res = await supabaseClient.from('promociones').delete().eq('id', id);
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshPromos();
+}
+
+async function loadPartidos() {
+  try {
+    var res = await supabaseClient.from('partidos_deportivos').select('*').order('creado_en', { ascending: false });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshPartidos() {
+  partidos = await loadPartidos();
+  renderPartidos();
+}
+
+var DEPORTE_ICONO = { 'Fútbol': '⚽', 'Fútbol rápido': '⚽', 'Voleibol': '🏐', 'Básquetbol': '🏀', 'Béisbol': '⚾', 'Softbol': '🥎', 'Fútbol americano': '🏈', 'Pádel / Tenis': '🎾', 'Boliche': '🎳', 'Otro': '🏅' };
+var DIAS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+var MESES_LARGO = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+function fechaLegible(iso, hora) {
+  if (!iso) return '';
+  var p = iso.split('-');
+  var d = new Date(+p[0], +p[1] - 1, +p[2]);
+  var t = DIAS_ES[d.getDay()];
+  t = t.charAt(0).toUpperCase() + t.slice(1) + ' ' + d.getDate() + ' de ' + MESES_LARGO[d.getMonth()];
+  return hora ? t + ' · ' + hora : t;
+}
+
+function renderPartidos() {
+  var tbody = document.getElementById('partidos-tbody');
+  if (!tbody) return;
+  var lista = partidos.slice().sort(function(a, b) {
+    return String(b.fecha_partido || '').localeCompare(String(a.fecha_partido || '')) || String(b.creado_en).localeCompare(String(a.creado_en));
+  });
+  if (!lista.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">Todavía no hay partidos.</td></tr>'; return; }
+  tbody.innerHTML = lista.map(function(p) {
+    var res = p.jugado ? (p.resultado || 'Sin capturar') : 'Próximo';
+    var dep = p.deporte || 'Fútbol';
+    var fecha = p.fecha_partido ? fechaLegible(p.fecha_partido, p.hora) : (p.fecha || '');
+    return '<tr><td>' + (DEPORTE_ICONO[dep] || '🏅') + ' ' + bzEsc(dep) + '</td><td>' + bzEsc(p.equipo) + '</td><td>' + bzEsc(p.rival) + '</td><td>' + bzEsc(fecha) + (p.lugar ? '<div style="font-size:11px;color:#9aa1ab;">📍 ' + bzEsc(p.lugar) + '</div>' : '') + '</td><td>' + bzEsc(res) + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openPartidoEditModal(\'' + p.id + '\')">Editar</button>' +
+      '<button class="link-btn danger" onclick="deletePartido(\'' + p.id + '\')">Eliminar</button></td></tr>';
+  }).join('');
+}
+
+function togglePartidoResultado() {
+  var jugado = document.getElementById('partido-jugado').checked;
+  document.getElementById('partido-resultado-field').style.display = jugado ? 'block' : 'none';
+}
+
+// Sugiere los nombres de equipo ya usados en ese deporte.
+function partidoDeporteCambio() {
+  var dep = document.getElementById('partido-deporte').value;
+  var nombres = [];
+  partidos.forEach(function(p) { if ((p.deporte || 'Fútbol') === dep && nombres.indexOf(p.equipo) === -1) nombres.push(p.equipo); });
+  document.getElementById('partido-equipos-dl').innerHTML = nombres.map(function(n) { return '<option value="' + escAttr(n) + '"></option>'; }).join('');
+}
+
+function openPartidoAddModal() {
+  document.getElementById('partido-modal-title').textContent = 'Agregar partido';
+  document.getElementById('partido-edit-id').value = '';
+  document.getElementById('partido-deporte').value = 'Fútbol';
+  partidoDeporteCambio();
+  var sug = document.getElementById('partido-equipos-dl').firstChild;
+  document.getElementById('partido-equipo').value = sug ? sug.value : '';
+  document.getElementById('partido-rival').value = '';
+  document.getElementById('partido-fecha').value = '';
+  document.getElementById('partido-hora').value = '';
+  document.getElementById('partido-lugar').value = '';
+  document.getElementById('partido-fecha-vieja').style.display = 'none';
+  document.getElementById('partido-jugado').checked = false;
+  document.getElementById('partido-m1').value = '';
+  document.getElementById('partido-m2').value = '';
+  togglePartidoResultado();
+  openModal('modal-partido');
+}
+
+function openPartidoEditModal(id) {
+  var p = partidos.find(function(x) { return x.id === id; });
+  if (!p) return;
+  document.getElementById('partido-modal-title').textContent = 'Editar partido';
+  document.getElementById('partido-edit-id').value = p.id;
+  document.getElementById('partido-deporte').value = p.deporte || 'Fútbol';
+  partidoDeporteCambio();
+  document.getElementById('partido-equipo').value = p.equipo;
+  document.getElementById('partido-rival').value = p.rival;
+  document.getElementById('partido-fecha').value = p.fecha_partido || '';
+  document.getElementById('partido-hora').value = p.hora || '';
+  document.getElementById('partido-lugar').value = p.lugar || '';
+  var vieja = document.getElementById('partido-fecha-vieja');
+  if (!p.fecha_partido && p.fecha) { vieja.textContent = 'Fecha anterior (escrita a mano): "' + p.fecha + '". Elige la fecha en el calendario.'; vieja.style.display = 'block'; }
+  else vieja.style.display = 'none';
+  document.getElementById('partido-jugado').checked = p.jugado;
+  var m1 = p.marcador_nuestro, m2 = p.marcador_rival;
+  if ((m1 == null || m2 == null) && p.resultado) { var mm = String(p.resultado).match(/(\d+)\s*-\s*(\d+)/); if (mm) { m1 = +mm[1]; m2 = +mm[2]; } }
+  document.getElementById('partido-m1').value = m1 == null ? '' : m1;
+  document.getElementById('partido-m2').value = m2 == null ? '' : m2;
+  togglePartidoResultado();
+  openModal('modal-partido');
+}
+
+async function savePartido() {
+  var id = document.getElementById('partido-edit-id').value;
+  var jugado = document.getElementById('partido-jugado').checked;
+  var equipo = document.getElementById('partido-equipo').value.trim();
+  var rival = document.getElementById('partido-rival').value.trim();
+  var fecha = document.getElementById('partido-fecha').value;
+  var hora = document.getElementById('partido-hora').value;
+  if (!equipo || !rival) { alert('Escribe el nombre de tu equipo y el del rival.'); return; }
+  if (!fecha) { alert('Elige la fecha del partido.'); return; }
+  var m1 = document.getElementById('partido-m1').value, m2 = document.getElementById('partido-m2').value;
+  if (jugado && (m1 === '' || m2 === '')) { alert('Captura el marcador de los dos equipos.'); return; }
+  var row = {
+    deporte: document.getElementById('partido-deporte').value,
+    equipo: equipo,
+    rival: rival,
+    fecha: fechaLegible(fecha, hora),
+    fecha_partido: fecha,
+    hora: hora || null,
+    lugar: document.getElementById('partido-lugar').value.trim() || null,
+    jugado: jugado,
+    marcador_nuestro: jugado ? parseInt(m1) : null,
+    marcador_rival: jugado ? parseInt(m2) : null,
+    resultado: jugado ? (parseInt(m1) + ' - ' + parseInt(m2)) : null
+  };
+  try {
+    if (id) {
+      var upd = await supabaseClient.from('partidos_deportivos').update(row).eq('id', id);
+      if (upd.error) throw upd.error;
+    } else {
+      var ins = await supabaseClient.from('partidos_deportivos').insert(row);
+      if (ins.error) throw ins.error;
+    }
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ¿Corriste supabase-sociales-mejoras.sql? ' + (e.message || ''));
+    return;
+  }
+  closeModal('modal-partido');
+  await refreshPartidos();
+}
+
+async function deletePartido(id) {
+  try {
+    var res = await supabaseClient.from('partidos_deportivos').delete().eq('id', id);
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshPartidos();
+}
+
+// ===== Sociales: contenido social =====
+var contenidoSocial = [];
+
+async function loadContenidoSocial() {
+  try {
+    var res = await supabaseClient.from('contenido_social').select('*').order('creado_en', { ascending: false });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshSocial() {
+  contenidoSocial = await loadContenidoSocial();
+  renderSocial();
+}
+
+function detectarPlataforma(url) {
+  var u = (url || '').toLowerCase();
+  if (u.indexOf('instagram.com') !== -1) return 'Instagram';
+  if (u.indexOf('facebook.com') !== -1 || u.indexOf('fb.watch') !== -1 || u.indexOf('fb.com') !== -1) return 'Facebook';
+  if (u.indexOf('tiktok.com') !== -1) return 'TikTok';
+  if (u.indexOf('youtube.com') !== -1 || u.indexOf('youtu.be') !== -1) return 'YouTube';
+  if (u.indexOf('linkedin.com') !== -1) return 'LinkedIn';
+  if (u.indexOf('twitter.com') !== -1 || u.indexOf('x.com') !== -1) return 'X';
+  return 'Otro';
+}
+
+function ligaEsPublicacion(plat, url) {
+  var u = url || '';
+  if (plat === 'Instagram') return /instagram\.com\/(p|reel)\//i.test(u);
+  if (plat === 'TikTok') return /video\/\d+/.test(u);
+  if (plat === 'YouTube') return /(watch\?[^#]*v=|youtu\.be\/|shorts\/|embed\/)/i.test(u);
+  return true;
+}
+
+function socialUrlCambio() {
+  var url = document.getElementById('social-url').value.trim();
+  var hint = document.getElementById('social-url-hint');
+  if (!url) { hint.textContent = ''; return; }
+  if (!/^https?:\/\//i.test(url)) { hint.style.color = '#c0392b'; hint.textContent = 'La liga debe empezar con http:// o https://'; return; }
+  var plat = detectarPlataforma(url);
+  document.getElementById('social-plataforma').value = plat;
+  if (ligaEsPublicacion(plat, url)) { hint.style.color = '#1e6a49'; hint.textContent = '✓ Detectado: ' + plat + '. En la app se verá una vista previa.'; }
+  else { hint.style.color = '#a06a06'; hint.textContent = 'Parece la liga de un perfil, no de una publicación. En la app solo saldrá el botón "Ver".'; }
+}
+
+function renderSocial() {
+  var tbody = document.getElementById('social-tbody');
+  if (!tbody) return;
+  if (!contenidoSocial.length) { tbody.innerHTML = '<tr><td colspan="5" style="color:#9aa1ab;">Todavía no hay contenido.</td></tr>'; return; }
+  tbody.innerHTML = contenidoSocial.map(function(s) {
+    var est = (s.activo === false ? '<span style="color:#9aa1ab;">Oculto</span>' : '<span style="color:#1e6a49;">Visible</span>') + (s.destacado ? ' · ⭐ Fijado' : '');
+    var seguro = /^https?:\/\//i.test(s.url || '') ? escAttr(s.url) : '#';
+    return '<tr><td>' + bzEsc(s.titulo) + (s.descripcion ? '<div style="font-size:11.5px;color:#9aa1ab;">' + bzEsc(s.descripcion) + '</div>' : '') + '</td><td>' + bzEsc(s.plataforma) + '</td><td>' + est + '</td>' +
+      '<td><a href="' + seguro + '" target="_blank" rel="noopener">Abrir liga</a></td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openSocialEditModal(\'' + s.id + '\')">Editar</button>' +
+      '<button class="link-btn danger" onclick="deleteSocial(\'' + s.id + '\')">Eliminar</button></td></tr>';
+  }).join('');
+}
+
+function openSocialAddModal() {
+  document.getElementById('social-modal-title').textContent = 'Agregar contenido';
+  document.getElementById('social-edit-id').value = '';
+  document.getElementById('social-titulo').value = '';
+  document.getElementById('social-plataforma').value = 'Instagram';
+  document.getElementById('social-url').value = '';
+  document.getElementById('social-url-hint').textContent = '';
+  document.getElementById('social-desc').value = '';
+  document.getElementById('social-destacado').checked = false;
+  document.getElementById('social-activo').checked = true;
+  openModal('modal-social');
+}
+
+function openSocialEditModal(id) {
+  var s = contenidoSocial.find(function(x) { return x.id === id; });
+  if (!s) return;
+  document.getElementById('social-modal-title').textContent = 'Editar contenido';
+  document.getElementById('social-edit-id').value = s.id;
+  document.getElementById('social-titulo').value = s.titulo;
+  document.getElementById('social-url').value = s.url;
+  document.getElementById('social-plataforma').value = s.plataforma;
+  document.getElementById('social-desc').value = s.descripcion || '';
+  document.getElementById('social-destacado').checked = !!s.destacado;
+  document.getElementById('social-activo').checked = s.activo !== false;
+  var hint = document.getElementById('social-url-hint');
+  hint.style.color = '#767b85'; hint.textContent = '';
+  openModal('modal-social');
+}
+
+async function saveSocial() {
+  var id = document.getElementById('social-edit-id').value;
+  var url = document.getElementById('social-url').value.trim();
+  var titulo = document.getElementById('social-titulo').value.trim();
+  if (!/^https?:\/\//i.test(url)) { alert('Pega la liga completa (empieza con https://).'); return; }
+  if (!titulo) { alert('Escribe un título.'); return; }
+  var row = {
+    titulo: titulo,
+    plataforma: document.getElementById('social-plataforma').value,
+    url: url,
+    descripcion: document.getElementById('social-desc').value.trim() || null,
+    destacado: document.getElementById('social-destacado').checked,
+    activo: document.getElementById('social-activo').checked
+  };
+  try {
+    if (id) {
+      var upd = await supabaseClient.from('contenido_social').update(row).eq('id', id);
+      if (upd.error) throw upd.error;
+    } else {
+      var ins = await supabaseClient.from('contenido_social').insert(row);
+      if (ins.error) throw ins.error;
+    }
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ¿Corriste supabase-sociales-mejoras.sql? ' + (e.message || ''));
+    return;
+  }
+  closeModal('modal-social');
+  await refreshSocial();
+}
+
+async function deleteSocial(id) {
+  try {
+    var res = await supabaseClient.from('contenido_social').delete().eq('id', id);
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshSocial();
+}
+
+// ===== Bot: preguntas frecuentes =====
+var faqs = [];
+
+async function loadFaqs() {
+  try {
+    var res = await supabaseClient.from('faqs').select('*').order('categoria', { ascending: true }).order('orden', { ascending: true });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshFaqs() {
+  faqs = await loadFaqs();
+  renderFaqs();
+}
+
+function renderFaqs() {
+  var tbody = document.getElementById('faqs-tbody');
+  if (!tbody) return;
+  tbody.innerHTML = faqs.map(function(f) {
+    return '<tr><td>' + f.categoria + '</td><td>' + f.pregunta + '</td><td>' + (f.activo ? 'Sí' : 'No') + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openFaqEditModal(' + f.id + ')">Editar</button>' +
+      '<button class="link-btn danger" onclick="deleteFaq(' + f.id + ')">Eliminar</button></td></tr>';
+  }).join('');
+}
+
+function openFaqAddModal() {
+  document.getElementById('faq-modal-title').textContent = 'Nueva pregunta';
+  document.getElementById('faq-edit-id').value = '';
+  document.getElementById('faq-categoria').value = '';
+  document.getElementById('faq-pregunta').value = '';
+  document.getElementById('faq-respuesta').value = '';
+  document.getElementById('faq-orden').value = '1';
+  document.getElementById('faq-activo').checked = true;
+  openModal('modal-faq');
+}
+
+function openFaqEditModal(id) {
+  var f = faqs.find(function(x) { return x.id === id; });
+  if (!f) return;
+  document.getElementById('faq-modal-title').textContent = 'Editar pregunta';
+  document.getElementById('faq-edit-id').value = f.id;
+  document.getElementById('faq-categoria').value = f.categoria;
+  document.getElementById('faq-pregunta').value = f.pregunta;
+  document.getElementById('faq-respuesta').value = f.respuesta;
+  document.getElementById('faq-orden').value = f.orden || 1;
+  document.getElementById('faq-activo').checked = !!f.activo;
+  openModal('modal-faq');
+}
+
+async function saveFaq() {
+  var id = document.getElementById('faq-edit-id').value;
+  var row = {
+    categoria: document.getElementById('faq-categoria').value || 'General',
+    pregunta: document.getElementById('faq-pregunta').value || '¿Pregunta?',
+    respuesta: document.getElementById('faq-respuesta').value || 'Respuesta pendiente.',
+    orden: parseInt(document.getElementById('faq-orden').value, 10) || 1,
+    activo: document.getElementById('faq-activo').checked
+  };
+  try {
+    if (id) {
+      var upd = await supabaseClient.from('faqs').update(row).eq('id', id);
+      if (upd.error) throw upd.error;
+    } else {
+      var ins = await supabaseClient.from('faqs').insert(row);
+      if (ins.error) throw ins.error;
+    }
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  closeModal('modal-faq');
+  await refreshFaqs();
+}
+
+async function deleteFaq(id) {
+  try {
+    var res = await supabaseClient.from('faqs').delete().eq('id', id);
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo eliminar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  await refreshFaqs();
+}
+
+// ===== Bot: casos escalados a RH/Gerencia =====
+var casosAyuda = [];
+
+async function loadCasosAyuda() {
+  try {
+    var res = await supabaseClient.from('casos_ayuda').select('*').order('creado_en', { ascending: false });
+    if (res.error) throw res.error;
+    return res.data || [];
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+async function refreshCasos() {
+  casosAyuda = await loadCasosAyuda();
+  renderCasos();
+}
+
+function renderCasos() {
+  var tbody = document.getElementById('casos-tbody');
+  if (!tbody) return;
+  if (!casosAyuda.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="color:#9aa1ab;">Todavía no hay casos escalados.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = casosAyuda.map(function(c) {
+    var estadoTxt = c.estado === 'resuelto'
+      ? '<span style="color:#1e6a49;">Resuelto</span>'
+      : '<span style="color:#a06a06;">Pendiente</span>';
+    var accion = c.estado === 'resuelto'
+      ? ''
+      : '<button class="link-btn" onclick="openCasoModal(' + c.id + ')">Responder</button>';
+    return '<tr><td>' + bzEsc(c.nombre || 'Colaborador #' + c.colaborador_id) + '</td>' +
+      '<td>' + bzEsc(c.categoria || '') + (c.pregunta ? ' — ' + bzEsc(c.pregunta) : '') + '</td>' +
+      '<td>' + bzEsc(c.nota || '—') + '</td>' +
+      '<td>' + estadoTxt + '</td>' +
+      '<td class="row-actions">' + accion + '</td></tr>';
+  }).join('');
+}
+
+function openCasoModal(id) {
+  var c = casosAyuda.find(function(x) { return x.id === id; });
+  if (!c) return;
+  document.getElementById('caso-edit-id').value = c.id;
+  document.getElementById('caso-nombre').value = c.nombre || ('Colaborador #' + c.colaborador_id);
+  document.getElementById('caso-pregunta').value = (c.categoria || '') + (c.pregunta ? ' — ' + c.pregunta : '');
+  document.getElementById('caso-nota').value = c.nota || '';
+  document.getElementById('caso-respuesta').value = c.respuesta || '';
+  openModal('modal-caso');
+}
+
+async function resolverCaso() {
+  var id = document.getElementById('caso-edit-id').value;
+  var respuesta = document.getElementById('caso-respuesta').value;
+  if (!respuesta.trim()) {
+    alert('Escribe una respuesta antes de marcar el caso como resuelto.');
+    return;
+  }
+  try {
+    var upd = await supabaseClient.from('casos_ayuda').update({
+      estado: 'resuelto',
+      respuesta: respuesta,
+      resuelto_en: new Date().toISOString()
+    }).eq('id', id);
+    if (upd.error) throw upd.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar en Supabase. Revisa tu conexión e intenta de nuevo.');
+    return;
+  }
+  closeModal('modal-caso');
+  await refreshCasos();
+}
+
+// ===== Buzón: encuestas y sugerencias =====
+var encuestas = [];
+var encuestaRespuestas = [];
+var sugerencias = [];
+
+function bzEsc(t) {
+  return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+async function refreshBuzon() {
+  try {
+    var e = await supabaseClient.from('encuestas').select('*').order('creado_en', { ascending: false });
+    var r = await supabaseClient.from('encuesta_respuestas').select('*');
+    var s = await supabaseClient.from('sugerencias').select('*').order('creado_en', { ascending: false });
+    encuestas = e.data || [];
+    encuestaRespuestas = r.data || [];
+    sugerencias = s.data || [];
+  } catch (err) {
+    console.error(err);
+  }
+  renderEncuestas();
+  renderSugerencias();
+}
+
+function renderEncuestas() {
+  var tbody = document.getElementById('encuestas-tbody');
+  if (!tbody) return;
+  if (!encuestas.length) {
+    tbody.innerHTML = '<tr><td colspan="7" style="color:#9aa1ab;">Todavía no hay encuestas.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = encuestas.map(function(e) {
+    var n = encuestaRespuestas.filter(function(r) { return r.encuesta_id === e.id; }).length;
+    return '<tr><td>' + bzEsc(e.titulo) + '</td><td>' + (e.preguntas || []).length + '</td><td>' + n + '</td>' +
+      '<td>' + (e.puntos || 0) + '</td><td>' + (e.fecha_cierre ? fmtFecha(e.fecha_cierre) : '—') + '</td>' +
+      '<td>' + (e.activa ? 'Sí' : 'No') + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="verResultados(' + e.id + ')">Resultados</button>' +
+      '<button class="link-btn" onclick="openEncuestaEditar(' + e.id + ')">Editar</button>' +
+      '<button class="link-btn" onclick="duplicarEncuesta(' + e.id + ')">Duplicar</button>' +
+      '<button class="link-btn" onclick="toggleEncuesta(' + e.id + ')">' + (e.activa ? 'Desactivar' : 'Activar') + '</button>' +
+      '<button class="link-btn danger" onclick="deleteEncuesta(' + e.id + ')">Eliminar</button></td></tr>';
+  }).join('');
+}
+
+// ----- Constructor de formularios -----
+var encPregs = [];
+var ENC_TIPOS = { opcion: 'Opción múltiple (una respuesta)', casillas: 'Casillas (varias respuestas)', escala: 'Escala de 1 a 5', texto: 'Respuesta abierta' };
+
+function escAttr(t) { return bzEsc(t).replace(/"/g, '&quot;'); }
+
+function encNueva(tipo) {
+  return {
+    tipo: tipo, texto: '', obligatoria: true,
+    opciones: (tipo === 'opcion' || tipo === 'casillas') ? ['', ''] : tipo === 'escala' ? ['Muy mal', 'Excelente'] : []
+  };
+}
+
+var encBloqueada = false;
+
+function encPreparar(titulo, bloqueada, aviso) {
+  encBloqueada = bloqueada;
+  document.getElementById('enc-modal-title').textContent = titulo;
+  var av = document.getElementById('enc-aviso');
+  av.style.display = aviso ? 'block' : 'none';
+  av.textContent = aviso || '';
+  document.getElementById('enc-add-btns').style.display = bloqueada ? 'none' : 'flex';
+}
+
+function normalizarPreguntas(arr) {
+  return (arr || []).map(function(p) {
+    return { tipo: p.tipo || 'opcion', texto: p.texto || '', opciones: (p.opciones || []).slice(), obligatoria: p.obligatoria !== false };
+  });
+}
+
+function openEncuestaEditar(id) {
+  var e = encuestas.find(function(x) { return x.id === id; });
+  if (!e) return;
+  var n = encuestaRespuestas.filter(function(r) { return r.encuesta_id === id; }).length;
+  document.getElementById('enc-edit-id').value = id;
+  document.getElementById('enc-titulo').value = e.titulo || '';
+  document.getElementById('enc-desc').value = e.descripcion || '';
+  document.getElementById('enc-puntos').value = e.puntos || 0;
+  document.getElementById('enc-cierre').value = e.fecha_cierre || '';
+  encPregs = normalizarPreguntas(e.preguntas);
+  encPreparar('Editar encuesta', n > 0, n > 0 ? 'Esta encuesta ya tiene ' + n + ' respuesta' + (n === 1 ? '' : 's') + ', así que las preguntas no se pueden cambiar (se mezclarían los resultados). Puedes editar título, descripción, puntos y cierre. Para cambiar preguntas, usa "Duplicar".' : '');
+  encRender();
+  openModal('modal-encuesta');
+}
+
+function duplicarEncuesta(id) {
+  var e = encuestas.find(function(x) { return x.id === id; });
+  if (!e) return;
+  document.getElementById('enc-edit-id').value = '';
+  document.getElementById('enc-titulo').value = (e.titulo || '') + ' (copia)';
+  document.getElementById('enc-desc').value = e.descripcion || '';
+  document.getElementById('enc-puntos').value = e.puntos || 0;
+  document.getElementById('enc-cierre').value = '';
+  encPregs = normalizarPreguntas(e.preguntas);
+  encPreparar('Nueva encuesta (copia)', false, '');
+  encRender();
+  openModal('modal-encuesta');
+}
+
+function openEncuestaModal() {
+  document.getElementById('enc-edit-id').value = '';
+  encPreparar('Nueva encuesta', false, '');
+  document.getElementById('enc-titulo').value = '';
+  document.getElementById('enc-desc').value = '';
+  document.getElementById('enc-puntos').value = 20;
+  document.getElementById('enc-cierre').value = '';
+  encPregs = [encNueva('opcion')];
+  encRender();
+  openModal('modal-encuesta');
+}
+
+function encAgregar(tipo) { encPregs.push(encNueva(tipo)); encRender(); }
+function encQuitar(i) { if (encPregs.length === 1 && !confirm('Es la única pregunta. ¿Quitarla?')) return; encPregs.splice(i, 1); encRender(); }
+function encMover(i, d) {
+  var j = i + d;
+  if (j < 0 || j >= encPregs.length) return;
+  var t = encPregs[i]; encPregs[i] = encPregs[j]; encPregs[j] = t; encRender();
+}
+function encCambiaTipo(i, tipo) {
+  var q = encPregs[i];
+  var nueva = encNueva(tipo);
+  nueva.texto = q.texto; nueva.obligatoria = q.obligatoria;
+  if ((tipo === 'opcion' || tipo === 'casillas') && (q.tipo === 'opcion' || q.tipo === 'casillas')) nueva.opciones = q.opciones;
+  encPregs[i] = nueva; encRender();
+}
+function encAgregarOpcion(i) { encPregs[i].opciones.push(''); encRender(); }
+function encQuitarOpcion(i, k) { if (encPregs[i].opciones.length <= 2) return; encPregs[i].opciones.splice(k, 1); encRender(); }
+
+function encRender() {
+  var box = document.getElementById('enc-builder');
+  box.style.pointerEvents = encBloqueada ? 'none' : '';
+  box.style.opacity = encBloqueada ? '0.65' : '';
+  box.innerHTML = encPregs.map(function(q, i) {
+    var tipoSel = '<select onchange="encCambiaTipo(' + i + ', this.value)" style="flex:1;">' + Object.keys(ENC_TIPOS).map(function(k) {
+      return '<option value="' + k + '"' + (q.tipo === k ? ' selected' : '') + '>' + ENC_TIPOS[k] + '</option>';
+    }).join('') + '</select>';
+    var cuerpo = '';
+    if (q.tipo === 'opcion' || q.tipo === 'casillas') {
+      cuerpo = q.opciones.map(function(o, k) {
+        return '<div class="opt-row"><span style="color:#9aa1ab;">' + (q.tipo === 'opcion' ? '◯' : '☐') + '</span>' +
+          '<input type="text" value="' + escAttr(o) + '" placeholder="Opción ' + (k + 1) + '" oninput="encPregs[' + i + '].opciones[' + k + ']=this.value">' +
+          '<button class="link-btn danger" onclick="encQuitarOpcion(' + i + ',' + k + ')">✕</button></div>';
+      }).join('') + '<button class="link-btn" onclick="encAgregarOpcion(' + i + ')">+ Agregar opción</button>';
+    } else if (q.tipo === 'escala') {
+      cuerpo = '<div style="display:flex;gap:10px;align-items:center;font-size:12.5px;"><span>1 =</span><input type="text" value="' + escAttr(q.opciones[0]) + '" oninput="encPregs[' + i + '].opciones[0]=this.value" style="flex:1;">' +
+        '<span>5 =</span><input type="text" value="' + escAttr(q.opciones[1]) + '" oninput="encPregs[' + i + '].opciones[1]=this.value" style="flex:1;"></div>';
+    } else {
+      cuerpo = '<div style="font-size:12.5px;color:#9aa1ab;">El colaborador escribirá su respuesta con sus propias palabras.</div>';
+    }
+    return '<div style="border:1px solid #e6e8eb;border-radius:12px;padding:12px;margin-bottom:12px;background:#fafbfc;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
+        '<strong style="font-size:13px;">Pregunta ' + (i + 1) + '</strong>' +
+        '<span><button class="link-btn" onclick="encMover(' + i + ',-1)">↑</button><button class="link-btn" onclick="encMover(' + i + ',1)">↓</button><button class="link-btn danger" onclick="encQuitar(' + i + ')">Quitar</button></span></div>' +
+      '<input type="text" value="' + escAttr(q.texto) + '" placeholder="Escribe la pregunta" oninput="encPregs[' + i + '].texto=this.value" style="width:100%;box-sizing:border-box;margin-bottom:8px;">' +
+      '<div style="display:flex;gap:10px;align-items:center;margin-bottom:8px;">' + tipoSel +
+        '<label style="font-size:12.5px;white-space:nowrap;"><input type="checkbox" style="width:auto;margin-right:5px;"' + (q.obligatoria ? ' checked' : '') + ' onchange="encPregs[' + i + '].obligatoria=this.checked">Obligatoria</label></div>' +
+      cuerpo + '</div>';
+  }).join('');
+}
+
+async function saveEncuesta() {
+  var titulo = document.getElementById('enc-titulo').value.trim();
+  if (!titulo) { alert('Escribe un título.'); return; }
+  var editId = document.getElementById('enc-edit-id').value;
+  var datos = {
+    titulo: titulo,
+    descripcion: document.getElementById('enc-desc').value.trim(),
+    puntos: parseInt(document.getElementById('enc-puntos').value) || 0,
+    fecha_cierre: document.getElementById('enc-cierre').value || null
+  };
+  if (!(editId && encBloqueada)) {
+    var preguntas = [];
+    for (var i = 0; i < encPregs.length; i++) {
+      var q = encPregs[i];
+      var texto = (q.texto || '').trim();
+      if (!texto) { alert('La pregunta ' + (i + 1) + ' no tiene texto.'); return; }
+      var ops = (q.opciones || []).map(function(o) { return (o || '').trim(); });
+      if (q.tipo === 'opcion' || q.tipo === 'casillas') {
+        ops = ops.filter(function(o) { return o; });
+        if (ops.length < 2) { alert('La pregunta ' + (i + 1) + ' necesita al menos 2 opciones.'); return; }
+      } else if (q.tipo === 'escala') {
+        ops = [ops[0] || 'Muy mal', ops[1] || 'Excelente'];
+      } else { ops = []; }
+      preguntas.push({ tipo: q.tipo, texto: texto, opciones: ops, obligatoria: !!q.obligatoria });
+    }
+    if (!preguntas.length) { alert('Agrega al menos una pregunta.'); return; }
+    datos.preguntas = preguntas;
+  }
+  try {
+    var r = editId
+      ? await supabaseClient.from('encuestas').update(datos).eq('id', editId)
+      : await supabaseClient.from('encuestas').insert(Object.assign({ activa: true }, datos));
+    if (r.error) throw r.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ' + (e.message || ''));
+    return;
+  }
+  closeModal('modal-encuesta');
+  await refreshBuzon();
+}
+
+async function toggleEncuesta(id) {
+  var e = encuestas.find(function(x) { return x.id === id; });
+  if (!e) return;
+  var upd = await supabaseClient.from('encuestas').update({ activa: !e.activa }).eq('id', id);
+  if (upd.error) { alert('No se pudo actualizar.'); return; }
+  await refreshBuzon();
+}
+
+async function deleteEncuesta(id) {
+  if (!confirm('¿Eliminar la encuesta y todas sus respuestas?')) return;
+  await supabaseClient.from('encuesta_respuestas').delete().eq('encuesta_id', id);
+  var del = await supabaseClient.from('encuestas').delete().eq('id', id);
+  if (del.error) { alert('No se pudo eliminar.'); return; }
+  await refreshBuzon();
+}
+
+function verResultados(id) {
+  var e = encuestas.find(function(x) { return x.id === id; });
+  if (!e) return;
+  var resp = encuestaRespuestas.filter(function(r) { return r.encuesta_id === id; });
+  document.getElementById('encres-title').textContent = e.titulo + ' · ' + resp.length + ' respuestas';
+  function barra(etq, n, total) {
+    var pct = total ? Math.round(n * 100 / total) : 0;
+    return '<div style="margin:6px 0;"><div style="display:flex; justify-content:space-between;"><span>' + bzEsc(etq) + '</span><span>' + n + ' (' + pct + '%)</span></div>' +
+      '<div style="background:#eef1f5; height:8px; border-radius:6px; overflow:hidden;"><div style="background:#f2a71b; height:100%; width:' + pct + '%;"></div></div></div>';
+  }
+  var html = (e.preguntas || []).map(function(p, qi) {
+    var tipo = p.tipo || 'opcion';
+    var vals = resp.map(function(r) { return (r.respuestas || [])[qi]; });
+    var cuerpo = '';
+    if (tipo === 'opcion') {
+      cuerpo = (p.opciones || []).map(function(o, oi) { return barra(o, vals.filter(function(v) { return v === oi; }).length, resp.length); }).join('');
+    } else if (tipo === 'casillas') {
+      cuerpo = (p.opciones || []).map(function(o, oi) { return barra(o, vals.filter(function(v) { return Array.isArray(v) && v.indexOf(oi) !== -1; }).length, resp.length); }).join('');
+    } else if (tipo === 'escala') {
+      var nums = vals.filter(function(v) { return typeof v === 'number'; });
+      var prom = nums.length ? (nums.reduce(function(a, b) { return a + b; }, 0) / nums.length).toFixed(1) : '—';
+      cuerpo = '<div style="margin:4px 0 6px;color:#a06a06;">Promedio: <strong>' + prom + '</strong> / 5 <span style="color:#9aa1ab;">(1 = ' + bzEsc((p.opciones || [])[0]) + ', 5 = ' + bzEsc((p.opciones || [])[1]) + ')</span></div>' +
+        [1, 2, 3, 4, 5].map(function(n) { return barra(String(n), nums.filter(function(v) { return v === n; }).length, nums.length); }).join('');
+    } else {
+      var textos = vals.filter(function(v) { return typeof v === 'string' && v.trim(); });
+      cuerpo = textos.length ? '<ul style="margin:6px 0 0 18px;">' + textos.map(function(t) { return '<li style="margin-bottom:4px;">' + bzEsc(t) + '</li>'; }).join('') + '</ul>' : '<div style="color:#9aa1ab;">Sin respuestas.</div>';
+    }
+    return '<div style="margin-bottom:16px;"><strong>' + (qi + 1) + '. ' + bzEsc(p.texto) + '</strong>' + cuerpo + '</div>';
+  }).join('');
+  document.getElementById('encres-body').innerHTML = html;
+  openModal('modal-encuesta-res');
+}
+
+function renderSugerencias() {
+  var tbody = document.getElementById('sugerencias-tbody');
+  if (!tbody) return;
+  if (!sugerencias.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">Todavía no hay sugerencias.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = sugerencias.map(function(s) {
+    var fecha = s.creado_en ? new Date(s.creado_en).toLocaleDateString('es-MX') : '';
+    var de = s.anonima ? 'Anónimo' : (s.nombre || 'Colaborador #' + s.colaborador_id);
+    var estado = s.estado === 'revisada' ? '<span style="color:#1e6a49;">Revisada</span>' : '<span style="color:#a06a06;">Nueva</span>';
+    var accion = s.estado === 'revisada' ? '' : '<button class="link-btn" onclick="marcarSugerencia(' + s.id + ')">Marcar revisada</button>';
+    return '<tr><td>' + fecha + '</td><td>' + bzEsc(de) + '</td><td>' + bzEsc(s.categoria) + '</td><td>' + bzEsc(s.mensaje) + '</td><td>' + estado + '</td><td class="row-actions">' + accion + '</td></tr>';
+  }).join('');
+}
+
+async function marcarSugerencia(id) {
+  var upd = await supabaseClient.from('sugerencias').update({ estado: 'revisada' }).eq('id', id);
+  if (upd.error) { alert('No se pudo actualizar.'); return; }
+  await refreshBuzon();
+}
+
+// ===== Términos y condiciones =====
+var terminosVersiones = [];
+var terminosAceptaciones = {};
+
+async function refreshTerminos() {
+  var v = await supabaseClient.from('terminos_condiciones').select('*').order('version', { ascending: false });
+  var a = await supabaseClient.from('terminos_aceptados').select('version');
+  if (v.error) { return; }
+  terminosVersiones = v.data || [];
+  terminosAceptaciones = {};
+  (a.data || []).forEach(function(x) { terminosAceptaciones[x.version] = (terminosAceptaciones[x.version] || 0) + 1; });
+  var ult = terminosVersiones[0];
+  var ta = document.getElementById('term-texto');
+  if (ult && !ta.dataset.cargado) { ta.value = ult.contenido || ''; ta.dataset.cargado = '1'; }
+  var pub = terminosVersiones.find(function(x) { return x.publicado; });
+  document.getElementById('term-estado').innerHTML = pub
+    ? 'Versión publicada: <strong>v' + pub.version + '</strong>' + (ult && ult.version !== pub.version ? ' · Tienes un borrador v' + ult.version + ' sin publicar.' : '')
+    : '<span style="color:#a06a06;">Todavía no hay términos publicados, así que nadie los ve. Edita el borrador y publícalo.</span>';
+  var tb = document.getElementById('term-tbody');
+  tb.innerHTML = terminosVersiones.map(function(x) {
+    return '<tr><td>v' + x.version + '</td><td>' + (x.publicado ? '<span style="color:#1e6a49;">Publicada</span>' : '<span style="color:#a06a06;">Borrador</span>') + '</td><td>' + new Date(x.creado_en).toLocaleDateString('es-MX') + '</td><td>' + (terminosAceptaciones[x.version] || 0) + '</td></tr>';
+  }).join('');
+}
+
+// Guarda el texto: si la última versión es borrador la actualiza; si ya está publicada, crea la siguiente como borrador.
+async function guardarTerminosBase() {
+  var texto = document.getElementById('term-texto').value.trim();
+  if (texto.length < 50) { alert('Escribe los términos completos.'); return null; }
+  var ult = terminosVersiones[0];
+  if (ult && !ult.publicado) {
+    var u = await supabaseClient.from('terminos_condiciones').update({ contenido: texto }).eq('id', ult.id);
+    if (u.error) { alert('No se pudo guardar: ' + u.error.message); return null; }
+    return ult.version;
+  }
+  var nv = (ult ? ult.version : 0) + 1;
+  var i = await supabaseClient.from('terminos_condiciones').insert({ version: nv, contenido: texto, publicado: false });
+  if (i.error) { alert('No se pudo guardar: ' + i.error.message); return null; }
+  return nv;
+}
+
+async function guardarTerminos() {
+  var v = await guardarTerminosBase();
+  if (v === null) return;
+  alert('Borrador v' + v + ' guardado. Los colaboradores aún no lo ven.');
+  await refreshTerminos();
+}
+
+async function publicarTerminos() {
+  var texto = document.getElementById('term-texto').value;
+  if (/\[[^\]]*\]/.test(texto) && !confirm('El texto todavía tiene partes entre [corchetes] sin llenar. ¿Publicar de todos modos?')) return;
+  if (!confirm('Al publicar, TODOS los colaboradores tendrán que aceptar estos términos para seguir usando la app. ¿Publicar?')) return;
+  var v = await guardarTerminosBase();
+  if (v === null) return;
+  var p = await supabaseClient.from('terminos_condiciones').update({ publicado: true }).eq('version', v);
+  if (p.error) { alert('No se pudo publicar: ' + p.error.message); return; }
+  alert('Publicado: v' + v + '.');
+  await refreshTerminos();
+}
+
+// ===== Reconocimientos (Empleado del Mes / Año) =====
+var colabs = [];
+var reconocimientos = [];
+
+var MESES_ES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+function recInitSelects() {
+  var d = new Date();
+  var mesSel = document.getElementById('rec-mes'), anioSel = document.getElementById('rec-anio');
+  if (mesSel.options.length) return;
+  mesSel.innerHTML = MESES_ES.map(function(m, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>'; }).join('');
+  var y = d.getFullYear(), ops = '';
+  for (var a = y + 1; a >= y - 3; a--) ops += '<option value="' + a + '">' + a + '</option>';
+  anioSel.innerHTML = ops;
+  mesSel.value = String(d.getMonth() + 1).padStart(2, '0');
+  anioSel.value = String(y);
+  recTipoCambio();
+}
+
+function recTipoCambio() {
+  document.getElementById('rec-mes').style.display = document.getElementById('rec-tipo').value === 'mes' ? '' : 'none';
+}
+
+function recPeriodo() {
+  var anio = document.getElementById('rec-anio').value;
+  return document.getElementById('rec-tipo').value === 'anio' ? anio : anio + '-' + document.getElementById('rec-mes').value;
+}
+
+function periodoLegibleAdmin(tipo, periodo) {
+  if (tipo === 'anio') return String(periodo);
+  var p = String(periodo).split('-');
+  return (MESES_ES[(parseInt(p[1], 10) || 1) - 1] || '') + ' ' + p[0];
+}
+
+function recEnAmbito(u, ambito) {
+  if (ambito === 'Toda la empresa') return true;
+  if (ambito === 'Operativo') return u.rol === 'operativo';
+  if (ambito === 'Administrativo') return u.rol === 'administrativo';
+  return (u.departamento || '') === ambito;
+}
+
+function recAmbitoCambio() {
+  var ambito = document.getElementById('rec-ambito').value;
+  var dl = document.getElementById('rec-colab-list');
+  if (dl) dl.innerHTML = colabs.filter(function(u) { return recEnAmbito(u, ambito); })
+    .map(function(u) { return '<option value="' + bzEsc(u.nombre) + '"></option>'; }).join('');
+}
+
+async function refreshReconocimientos() {
+  recInitSelects();
+  try {
+    var c = await supabaseClient.from('usuarios').select('id,nombre,departamento,rol,colaborador_id');
+    var r = await supabaseClient.from('reconocimientos').select('*').order('periodo', { ascending: false });
+    colabs = c.data || [];
+    reconocimientos = r.data || [];
+  } catch (e) {
+    console.error(e);
+  }
+  recAmbitoCambio();
+  renderReconocimientos();
+  refreshNominaciones();
+}
+
+function renderReconocimientos() {
+  var tbody = document.getElementById('rec-tbody');
+  if (!tbody) return;
+  if (!reconocimientos.length) {
+    tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">Todavía no hay reconocimientos.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = reconocimientos.map(function(r) {
+    return '<tr><td>' + (r.tipo === 'anio' ? 'Empleado del Año' : 'Empleado del Mes') + '</td><td>' + bzEsc(periodoLegibleAdmin(r.tipo, r.periodo)) + '</td>' +
+      '<td>' + bzEsc(r.ambito || 'Toda la empresa') + '</td>' +
+      '<td>' + bzEsc(r.nombre) + (r.departamento ? ' <span style="color:#9aa1ab;">· ' + bzEsc(r.departamento) + '</span>' : '') + '</td>' +
+      '<td>' + bzEsc(r.motivo || '—') + '</td>' +
+      '<td class="row-actions"><button class="link-btn danger" onclick="deleteReconocimiento(' + r.id + ')">Eliminar</button></td></tr>';
+  }).join('');
+}
+
+async function saveReconocimiento() {
+  var nombre = document.getElementById('rec-colab').value.trim().toLowerCase();
+  var periodo = recPeriodo();
+  var ambito = document.getElementById('rec-ambito').value;
+  var u = colabs.find(function(x) { return (x.nombre || '').trim().toLowerCase() === nombre; });
+  if (!u) { alert('Elige un colaborador de la lista (escribe y selecciona el nombre).'); return; }
+  if (!recEnAmbito(u, ambito) && !confirm(u.nombre + ' no aparece en "' + ambito + '" (revisa su departamento o rol en Usuarios). ¿Publicar de todos modos?')) return;
+  var row = {
+    tipo: document.getElementById('rec-tipo').value,
+    periodo: periodo,
+    ambito: ambito,
+    colaborador_id: u.colaborador_id != null ? String(u.colaborador_id) : String(u.id),
+    nombre: u.nombre,
+    departamento: u.departamento || null,
+    motivo: document.getElementById('rec-motivo').value.trim()
+  };
+  try {
+    var res = await supabaseClient.from('reconocimientos').upsert(row, { onConflict: 'tipo,periodo,ambito' });
+    if (res.error) throw res.error;
+  } catch (e) {
+    console.error(e);
+    alert('No se pudo guardar. ¿Corriste supabase-reconocimientos-ambito.sql? ' + (e.message || ''));
+    return;
+  }
+  document.getElementById('rec-colab').value = '';
+  document.getElementById('rec-motivo').value = '';
+  await refreshReconocimientos();
+  refreshDashboard();
+}
+
+var nominaciones = [];
+
+function nomInit() {
+  var mes = document.getElementById('nom-mes'), anio = document.getElementById('nom-anio');
+  if (mes.options.length) return;
+  var d = new Date();
+  mes.innerHTML = MESES_ES.map(function(m, i) { return '<option value="' + String(i + 1).padStart(2, '0') + '">' + m + '</option>'; }).join('');
+  var y = d.getFullYear(), ops = '';
+  for (var a = y + 1; a >= y - 3; a--) ops += '<option value="' + a + '">' + a + '</option>';
+  anio.innerHTML = ops;
+  mes.value = String(d.getMonth() + 1).padStart(2, '0');
+  anio.value = String(y);
+}
+
+function nomTipoCambio() {
+  document.getElementById('nom-mes').style.display = document.getElementById('nom-tipo').value === 'mes' ? '' : 'none';
+  renderNominaciones();
+}
+
+async function refreshNominaciones() {
+  nomInit();
+  var r = await supabaseClient.from('nominaciones').select('*').order('creado_en', { ascending: false }).limit(2000);
+  nominaciones = r.error ? [] : (r.data || []);
+  nomTipoCambio();
+}
+
+function renderNominaciones() {
+  var tipo = document.getElementById('nom-tipo').value;
+  var anio = document.getElementById('nom-anio').value;
+  var periodo = tipo === 'anio' ? anio : anio + '-' + document.getElementById('nom-mes').value;
+  var lista = nominaciones.filter(function(n) { return n.tipo === tipo && n.periodo === periodo; });
+  var box = document.getElementById('nom-lista');
+  if (!lista.length) { box.innerHTML = '<p style="color:#9aa1ab;font-size:13px;">Sin nominaciones en este periodo.</p>'; return; }
+  var grupos = {};
+  lista.forEach(function(n) { (grupos[n.nominado_id] = grupos[n.nominado_id] || []).push(n); });
+  var ids = Object.keys(grupos).sort(function(a, b) { return grupos[b].length - grupos[a].length; });
+  box.innerHTML = ids.map(function(id) {
+    var g = grupos[id];
+    var motivos = g.map(function(n) {
+      return '<li style="margin-bottom:4px;">"' + bzEsc(n.motivo) + '" <span style="color:#9aa1ab;">— ' + bzEsc(n.nominador_nombre || 'Colaborador') + '</span> <button class="link-btn danger" onclick="descartarNominacion(' + n.id + ')">Descartar</button></li>';
+    }).join('');
+    return '<div style="border:1px solid #e6e8eb;border-radius:12px;padding:12px 14px;margin-bottom:10px;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">' +
+      '<div><strong>' + bzEsc(g[0].nominado_nombre) + '</strong> <span style="color:#9aa1ab;">' + bzEsc(g[0].nominado_depto || '') + '</span>' +
+      '<div style="font-size:12px;color:#a06a06;">' + g.length + ' nominación' + (g.length === 1 ? '' : 'es') + '</div></div>' +
+      '<button class="btn-dark" onclick="elegirGanador(\'' + id + '\')">Elegir como ganador</button></div>' +
+      '<ul style="margin:10px 0 0 18px;font-size:12.5px;">' + motivos + '</ul></div>';
+  }).join('');
+}
+
+function elegirGanador(nominadoId) {
+  var tipo = document.getElementById('nom-tipo').value;
+  var anio = document.getElementById('nom-anio').value;
+  var mes = document.getElementById('nom-mes').value;
+  var periodo = tipo === 'anio' ? anio : anio + '-' + mes;
+  var g = nominaciones.filter(function(n) { return n.tipo === tipo && n.periodo === periodo && n.nominado_id === nominadoId; });
+  if (!g.length) return;
+  document.getElementById('rec-tipo').value = tipo;
+  document.getElementById('rec-anio').value = anio;
+  if (tipo === 'mes') document.getElementById('rec-mes').value = mes;
+  recTipoCambio();
+  document.getElementById('rec-ambito').value = 'Toda la empresa';
+  recAmbitoCambio();
+  document.getElementById('rec-colab').value = g[0].nominado_nombre;
+  document.getElementById('rec-motivo').value = g.map(function(n) { return n.motivo; }).slice(0, 2).join(' · ');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  alert('Listo: revisa el formulario de arriba (puedes cambiar el ámbito o el motivo) y toca "Publicar reconocimiento".');
+}
+
+async function descartarNominacion(id) {
+  if (!confirm('¿Descartar esta nominación?')) return;
+  var d = await supabaseClient.from('nominaciones').delete().eq('id', id);
+  if (d.error) { alert('No se pudo descartar.'); return; }
+  await refreshNominaciones();
+}
+
+async function deleteReconocimiento(id) {
+  if (!confirm('¿Eliminar este reconocimiento?')) return;
+  var del = await supabaseClient.from('reconocimientos').delete().eq('id', id);
+  if (del.error) { alert('No se pudo eliminar.'); return; }
+  await refreshReconocimientos();
+  refreshDashboard();
+}
+
+// ===== Dashboard de Dirección (datos reales de Supabase) =====
+async function refreshDashboard() {
+  function set(id, v) { var el = document.getElementById(id); if (el) el.textContent = v; }
+  try {
+    var q = await Promise.all([
+      supabaseClient.from('usuarios').select('departamento,auth_user_id'),
+      supabaseClient.from('canjes').select('costo_puntos,creado_en'),
+      supabaseClient.from('casos_ayuda').select('estado'),
+      supabaseClient.from('sugerencias').select('estado'),
+      supabaseClient.from('encuesta_respuestas').select('id'),
+      supabaseClient.from('reconocimientos').select('nombre,tipo,periodo').eq('tipo', 'mes').order('periodo', { ascending: false }).limit(1),
+      supabaseClient.from('cuestionario_respuestas').select('colaborador_id,acerto,creado_en')
+    ]);
+    var us = q[0].data || [], cj = q[1].data || [], cs = q[2].data || [], sg = q[3].data || [], er = q[4].data || [], rc = q[5].data || [];
+    var qr = q[6].data || [];
+    var hace7 = Date.now() - 7 * 86400000;
+    set('dash-q-total', qr.length.toLocaleString('es-MX'));
+    set('dash-q-7d', qr.filter(function(r) { return r.creado_en && new Date(r.creado_en).getTime() >= hace7; }).length.toLocaleString('es-MX'));
+    set('dash-q-acierto', qr.length ? Math.round(qr.filter(function(r) { return r.acerto; }).length * 100 / qr.length) + '%' : '—');
+    var gente = {}; qr.forEach(function(r) { gente[r.colaborador_id] = 1; });
+    set('dash-q-gente', Object.keys(gente).length);
+
+    var reg = us.filter(function(u) { return u.auth_user_id; }).length;
+    set('dash-registrados', reg + ' de ' + us.length);
+
+    var inicioMes = new Date(); inicioMes.setDate(1); inicioMes.setHours(0, 0, 0, 0);
+    set('dash-canjes-mes', cj.filter(function(c) { return c.creado_en && new Date(c.creado_en) >= inicioMes; }).length);
+
+    var pts = cj.reduce(function(s, c) { return s + (c.costo_puntos || 0); }, 0);
+    set('dash-pts-canjeados', pts.toLocaleString('es-MX'));
+    set('dash-costo', '$' + Math.round(pts / 10).toLocaleString('es-MX'));
+
+    set('dash-casos', cs.filter(function(c) { return c.estado !== 'resuelto'; }).length);
+    set('dash-sugerencias', sg.filter(function(s) { return s.estado !== 'revisada'; }).length);
+    set('dash-encuestas', er.length);
+    set('dash-mes', rc.length ? rc[0].nombre : '—');
+
+    var porDept = {};
+    us.forEach(function(u) {
+      var d = u.departamento || 'Sin departamento';
+      if (!porDept[d]) porDept[d] = { reg: 0, tot: 0 };
+      porDept[d].tot++;
+      if (u.auth_user_id) porDept[d].reg++;
+    });
+    var tbody = document.getElementById('dash-dept-tbody');
+    if (tbody) {
+      tbody.innerHTML = Object.keys(porDept).sort().map(function(d) {
+        var x = porDept[d];
+        var pct = x.tot ? Math.round(x.reg * 100 / x.tot) : 0;
+        return '<tr><td>' + bzEsc(d) + '</td><td>' + x.reg + '</td><td>' + x.tot + '</td>' +
+          '<td><div style="display:flex; align-items:center; gap:8px;"><div style="flex:1; background:#eef1f5; height:8px; border-radius:6px; overflow:hidden;"><div style="background:#f2a71b; height:100%; width:' + pct + '%;"></div></div><span style="font-size:12px; color:#767b85; width:34px;">' + pct + '%</span></div></td></tr>';
+      }).join('');
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+var panelIniciado = false;
+
+// ===== Avisos y ausencias =====
+var avisos = [];
+var ausenciasAdm = [];
+
+async function refreshAvisos() {
+  var a = await supabaseClient.from('avisos').select('*').order('creado_en', { ascending: false });
+  var b = await supabaseClient.from('ausencias').select('*').order('desde', { ascending: false });
+  avisos = a.data || [];
+  ausenciasAdm = b.data || [];
+  renderAvisos();
+}
+
+function renderAvisos() {
+  var tb = document.getElementById('avisos-tbody');
+  if (!tb) return;
+  tb.innerHTML = avisos.length ? avisos.map(function(a) {
+    var est = (a.activo === false ? '<span style="color:#9aa1ab;">Oculto</span>' : '<span style="color:#1e6a49;">Visible</span>') + (a.fijado ? ' · 📌 Fijado' : '');
+    return '<tr><td>' + bzEsc(a.icono || '📣') + ' ' + bzEsc(a.titulo) + (a.texto ? '<div style="font-size:11.5px;color:#9aa1ab;">' + bzEsc(a.texto) + '</div>' : '') + '</td><td>' + est + '</td><td>' + (a.vence ? fmtFecha(a.vence) : '—') + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openAvisoEdit(\'' + a.id + '\')">Editar</button><button class="link-btn danger" onclick="deleteAviso(\'' + a.id + '\')">Eliminar</button></td></tr>';
+  }).join('') : '<tr><td colspan="4" style="color:#9aa1ab;">No hay avisos.</td></tr>';
+  var tb2 = document.getElementById('ausencias-tbody');
+  var hoy = new Date().toISOString().slice(0, 10);
+  tb2.innerHTML = ausenciasAdm.length ? ausenciasAdm.map(function(x) {
+    var vig = x.hasta >= hoy ? '' : ' <span style="color:#9aa1ab;">(terminó)</span>';
+    return '<tr><td>' + bzEsc(x.nombre) + '<div style="font-size:11.5px;color:#9aa1ab;">' + bzEsc([x.departamento, x.sucursal].filter(Boolean).join(' · ')) + '</div></td><td>' + bzEsc(x.motivo || '') + '</td><td>' + fmtFecha(x.desde) + ' al ' + fmtFecha(x.hasta) + vig + '</td><td>' + bzEsc(x.suplente || '—') + (x.contacto_suplente ? '<div style="font-size:11.5px;color:#9aa1ab;">' + bzEsc(x.contacto_suplente) + '</div>' : '') + '</td>' +
+      '<td class="row-actions"><button class="link-btn danger" onclick="deleteAusencia(\'' + x.id + '\')">Eliminar</button></td></tr>';
+  }).join('') : '<tr><td colspan="5" style="color:#9aa1ab;">Nadie ha avisado ausencias.</td></tr>';
+}
+
+function openAvisoModal() {
+  document.getElementById('aviso-modal-title').textContent = 'Nuevo aviso';
+  document.getElementById('aviso-edit-id').value = '';
+  document.getElementById('aviso-icono').value = '📣';
+  document.getElementById('aviso-titulo').value = '';
+  document.getElementById('aviso-texto').value = '';
+  document.getElementById('aviso-vence').value = '';
+  document.getElementById('aviso-fijado').checked = false;
+  document.getElementById('aviso-activo').checked = true;
+  openModal('modal-aviso');
+}
+
+function openAvisoEdit(id) {
+  var a = avisos.find(function(x) { return x.id === id; });
+  if (!a) return;
+  document.getElementById('aviso-modal-title').textContent = 'Editar aviso';
+  document.getElementById('aviso-edit-id').value = a.id;
+  document.getElementById('aviso-icono').value = a.icono || '📣';
+  document.getElementById('aviso-titulo').value = a.titulo;
+  document.getElementById('aviso-texto').value = a.texto || '';
+  document.getElementById('aviso-vence').value = a.vence || '';
+  document.getElementById('aviso-fijado').checked = !!a.fijado;
+  document.getElementById('aviso-activo').checked = a.activo !== false;
+  openModal('modal-aviso');
+}
+
+async function saveAviso() {
+  var id = document.getElementById('aviso-edit-id').value;
+  var titulo = document.getElementById('aviso-titulo').value.trim();
+  if (!titulo) { alert('Escribe el título del aviso.'); return; }
+  var row = {
+    icono: document.getElementById('aviso-icono').value || '📣',
+    titulo: titulo,
+    texto: document.getElementById('aviso-texto').value.trim() || null,
+    vence: document.getElementById('aviso-vence').value || null,
+    fijado: document.getElementById('aviso-fijado').checked,
+    activo: document.getElementById('aviso-activo').checked
+  };
+  var r = id ? await supabaseClient.from('avisos').update(row).eq('id', id) : await supabaseClient.from('avisos').insert(row);
+  if (r.error) { alert('No se pudo guardar. ¿Corriste supabase-avisos-stock.sql? ' + r.error.message); return; }
+  closeModal('modal-aviso');
+  await refreshAvisos();
+}
+
+async function deleteAviso(id) {
+  if (!confirm('¿Eliminar este aviso?')) return;
+  var r = await supabaseClient.from('avisos').delete().eq('id', id);
+  if (r.error) { alert(r.error.message); return; }
+  await refreshAvisos();
+}
+
+async function deleteAusencia(id) {
+  if (!confirm('¿Eliminar este aviso de ausencia?')) return;
+  var r = await supabaseClient.from('ausencias').delete().eq('id', id);
+  if (r.error) { alert(r.error.message); return; }
+  await refreshAvisos();
+}
+
+function iniciarPanel() {
+  if (panelIniciado) return;
+  panelIniciado = true;
+refreshUsers();
+refreshLessons();
+renderQuestions();
+refreshPrizes();
+refreshCanjes();
+refreshPromos();
+refreshPartidos();
+refreshSocial();
+refreshFaqs();
+refreshCasos();
+refreshBuzon();
+refreshReconocimientos();
+refreshTerminos();
+refreshAvisos();
+refreshDashboard();
+  refreshSolicitudes();
+}
+
+// ===== Acceso al panel (solo administradores) =====
+function gateMsg(t, err) { document.getElementById('gate-err').textContent = err ? t : ''; if (!err && t) document.getElementById('gate-msg').textContent = t; }
+
+async function gateContinuar() {
+  var emailEl = document.getElementById('gate-email'), codeEl = document.getElementById('gate-code'), btn = document.getElementById('gate-btn');
+  var email = emailEl.value.trim().toLowerCase();
+  gateMsg('', true);
+  if (codeEl.style.display === 'none') {
+    if (!email) { gateMsg('Escribe tu correo.', true); return; }
+    btn.disabled = true;
+    var r = await supabaseClient.auth.signInWithOtp({ email: email, options: { shouldCreateUser: true } });
+    btn.disabled = false;
+    if (r.error) { gateMsg('No se pudo enviar el código. Verifica que seas administrador.', true); return; }
+    codeEl.style.display = 'block'; emailEl.disabled = true; btn.textContent = 'Entrar';
+    gateMsg('Revisa tu correo y escribe el código de 6 dígitos.', false);
+  } else {
+    btn.disabled = true;
+    var v = await supabaseClient.auth.verifyOtp({ email: email, token: codeEl.value.trim(), type: 'email' });
+    btn.disabled = false;
+    if (v.error) { gateMsg('Código incorrecto o vencido.', true); return; }
+    await verificarAdmin();
+  }
+}
+
+async function verificarAdmin() {
+  var s = await supabaseClient.auth.getSession();
+  var sess = s.data && s.data.session;
+  if (!sess) return false;
+  var r = await supabaseClient.from('admins').select('correo').limit(1);
+  if (r.error || !r.data || !r.data.length) {
+    await supabaseClient.auth.signOut();
+    document.getElementById('gate-email').disabled = false;
+    document.getElementById('gate-code').style.display = 'none';
+    document.getElementById('gate-btn').textContent = 'Enviar código';
+    gateMsg('Esta cuenta no es administradora.', true);
+    return false;
+  }
+  document.getElementById('admin-email').textContent = sess.user.email;
+  document.getElementById('login-gate').style.display = 'none';
+  iniciarPanel();
+  return true;
+}
+
+async function cerrarSesionPanel() {
+  await supabaseClient.auth.signOut();
+  location.reload();
+}
+
+// ===== Accesos: aprobar / rechazar registros =====
+var solicitudes = [];
+async function refreshSolicitudes() {
+  var res = await supabaseClient.from('solicitudes_registro').select('*').order('creado_en', { ascending: false }).limit(200);
+  if (res.error) { solicitudes = []; return; }
+  solicitudes = res.data || [];
+  var pend = solicitudes.filter(function(x) { return x.estado === 'pendiente'; }).length;
+  var badge = document.getElementById('accesos-badge');
+  badge.textContent = pend; badge.style.display = pend ? 'inline-block' : 'none';
+  var tbody = document.getElementById('solicitudes-tbody');
+  if (!solicitudes.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">No hay solicitudes.</td></tr>'; return; }
+  tbody.innerHTML = solicitudes.map(function(x) {
+    var fecha = x.creado_en ? new Date(x.creado_en).toLocaleString('es-MX') : '';
+    var tipo = x.es_cambio ? '<span style="color:#c0392b;">Cambio de correo</span>' : 'Primer registro';
+    var est = x.estado === 'pendiente' ? '<span style="color:#a06a06;">Pendiente</span>' : x.estado === 'aprobada' ? '<span style="color:#1e6a49;">Aprobada</span>' : '<span style="color:#c0392b;">Rechazada</span>';
+    var acc = x.estado === 'pendiente'
+      ? '<button class="link-btn" onclick="resolverSolicitud(' + x.id + ',true)">Aprobar</button> <button class="link-btn" onclick="resolverSolicitud(' + x.id + ',false)">Rechazar</button>'
+      : '';
+    return '<tr><td>' + fecha + '</td><td>' + bzEsc(x.nombre_ingresado) + '</td><td>' + bzEsc(x.correo) + '</td><td>' + tipo + '</td><td>' + est + '</td><td class="row-actions">' + acc + '</td></tr>';
+  }).join('');
+}
+
+async function resolverSolicitud(id, aprobar) {
+  var x = solicitudes.find(function(s) { return s.id === id; });
+  if (!x) return;
+  if (!confirm((aprobar ? 'Aprobar' : 'Rechazar') + ' a ' + x.nombre_ingresado + ' con el correo ' + x.correo + '?')) return;
+  var r = await supabaseClient.rpc(aprobar ? 'aprobar_solicitud' : 'rechazar_solicitud', { p_id: id });
+  if (r.error) { alert('No se pudo: ' + r.error.message); return; }
+  await refreshSolicitudes();
+}
+
+verificarAdmin();
+</script>
+
+</body>
+</html>
