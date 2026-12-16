@@ -563,6 +563,7 @@
     <input type="hidden" id="user-edit-id">
     <div class="field"><label>Nombre</label><input type="text" id="user-edit-name"></div>
     <div class="field"><label>Correo personal</label><input type="email" id="user-edit-mail" placeholder="correo@gmail.com"></div>
+    <div class="field"><label>Fecha de nacimiento (para los puntos de cumpleaños)</label><input type="date" id="user-edit-bday"></div>
     <div class="field"><label>Celular (10 dígitos)</label><input type="text" id="user-edit-tel" inputmode="numeric" placeholder="Ej. 871 123 4567"></div>
     <div class="field"><label>Departamento</label>
       <select id="user-edit-dept">
@@ -991,7 +992,7 @@ function roleLabel(rol) {
 }
 
 async function refreshUsers() {
-  var res = await supabaseClient.from('usuarios').select('id,nombre,correo,departamento,rol,sucursal,puntos,nivel,colaborador_id,auth_user_id,es_jefe,telefono').order('nombre', { ascending: true }).limit(1000);
+  var res = await supabaseClient.from('usuarios').select('id,nombre,correo,departamento,rol,sucursal,puntos,nivel,colaborador_id,auth_user_id,es_jefe,telefono,fecha_nacimiento').order('nombre', { ascending: true }).limit(1000);
   if (res.error) { alert('No se pudieron cargar los usuarios: ' + res.error.message); return; }
   users = res.data || [];
   renderUsers();
@@ -1017,7 +1018,7 @@ function renderUsers() {
   lista.forEach(function(u) {
     var tr = document.createElement('tr');
     tr.innerHTML =
-      '<td>' + bzEsc(u.nombre) + (u.es_jefe ? ' <span title="Jefe de departamento">👔</span>' : '') + '<div style="font-size:11px;color:#9aa1ab;">' + bzEsc(u.correo || 'sin correo') + '</div>' + (u.telefono ? '<div style="font-size:11px;color:#9aa1ab;">📱 ' + bzEsc(fmtTel(u.telefono)) + '</div>' : '') + '</td>' +
+      '<td>' + bzEsc(u.nombre) + (u.es_jefe ? ' <span title="Jefe de departamento">👔</span>' : '') + '<div style="font-size:11px;color:#9aa1ab;">' + bzEsc(u.correo || 'sin correo') + '</div>' + (u.telefono ? '<div style="font-size:11px;color:#9aa1ab;">📱 ' + bzEsc(fmtTel(u.telefono)) + '</div>' : '') + (u.fecha_nacimiento ? '<div style="font-size:11px;color:#9aa1ab;">🎂 ' + bzEsc(u.fecha_nacimiento.slice(8, 10) + '/' + u.fecha_nacimiento.slice(5, 7)) + '</div>' : '') + '</td>' +
       '<td>' + bzEsc(u.departamento || 'Sin asignar') + '</td>' +
       '<td><span class="' + rolePillClass(u.rol) + '">' + roleLabel(u.rol) + '</span></td>' +
       '<td>' + bzEsc(u.sucursal || '—') + '</td>' +
@@ -1063,6 +1064,7 @@ function openUserModal(id) {
   document.getElementById('user-edit-name').value = u.nombre;
   document.getElementById('user-edit-mail').value = u.correo || '';
   document.getElementById('user-edit-tel').value = u.telefono ? fmtTel(u.telefono) : '';
+  document.getElementById('user-edit-bday').value = u.fecha_nacimiento || '';
   document.getElementById('user-edit-dept').value = u.departamento || 'Sin asignar';
   document.getElementById('user-edit-role').value = u.rol || 'operativo';
   document.getElementById('user-edit-branch').value = u.sucursal || '';
@@ -1085,6 +1087,7 @@ async function saveUser() {
   if (tel.length === 12 && tel.slice(0, 2) === '52') tel = tel.slice(2);
   if (tel && tel.length !== 10) { alert('El celular debe tener 10 dígitos.'); return; }
   var cambios = {
+    fecha_nacimiento: document.getElementById('user-edit-bday').value || null,
     telefono: tel || null,
     nombre: nombre,
     correo: correo || null,
