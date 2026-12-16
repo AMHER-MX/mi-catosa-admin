@@ -349,6 +349,15 @@
           <tbody id="questions-tbody"></tbody>
         </table>
       </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>📊 Preguntas del día: ¿cuáles cuestan más?</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:12px;">Ordenadas de menor a mayor % de acierto. Sirve para saber qué temas reforzar con un curso o aviso. "Personas" son quienes ya la contestaron; "Aciertan" quienes ya la tienen bien (pueden reintentar).</p>
+        <table>
+          <thead><tr><th>Área</th><th>Pregunta</th><th>Personas</th><th>Aciertan</th><th>% acierto</th></tr></thead>
+          <tbody id="stats-preg-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div id="section-premios" class="section">
@@ -1036,6 +1045,27 @@ async function refreshUsers() {
   users = res.data || [];
   renderUsers();
   refreshMovimientos();
+  cargarStatsPreguntas();
+}
+
+async function cargarStatsPreguntas() {
+  var tb = document.getElementById('stats-preg-tbody');
+  if (!tb) return;
+  var r = await supabaseClient.rpc('stats_preguntas');
+  if (r.error) { console.error(r.error); tb.innerHTML = '<tr><td colspan="5" style="color:#767b85;">No se pudo cargar. ¿Corriste supabase-stats-preguntas.sql?</td></tr>'; return; }
+  var rows = (r.data || []);
+  tb.innerHTML = '';
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="5" style="color:#767b85;">Todavía nadie ha contestado preguntas.</td></tr>'; return; }
+  rows.forEach(function(x) {
+    var pct = x.personas ? Math.round(100 * x.aciertan / x.personas) : 0;
+    var tr = document.createElement('tr');
+    [x.departamento, x.pregunta, String(x.personas), String(x.aciertan), pct + '%'].forEach(function(t, i) {
+      var td = document.createElement('td'); td.textContent = t;
+      if (i === 4) td.style.cssText = 'font-weight:700; color:' + (pct < 50 ? '#c0392b' : pct < 80 ? '#a06a06' : '#1e8e3e') + ';';
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
 }
 
 var movimientos = [];
