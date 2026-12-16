@@ -344,6 +344,16 @@
           <button class="btn-dark" onclick="openPrizeModal()">+ Agregar premio</button>
         </div>
         <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Catálogo oficial (10 puntos = $1.00 MXN, el valor del punto nunca se devalúa). Cambia los puntos aquí, no el valor del punto.</p>
+        <div style="background:#f6f7f9; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+          <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;">🔒 Fecha de liberación de premios</div>
+          <p style="font-size:12.5px; color:#767b85; margin-bottom:10px;">Hasta esa fecha los colaboradores ven la tienda y acumulan puntos, pero no pueden canjear. Sin fecha, los premios están liberados.</p>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="date" id="lib-fecha" style="padding:8px 10px; border:1px solid #d9dce1; border-radius:8px;">
+            <button class="btn-dark" onclick="guardarLiberacion()">Guardar fecha</button>
+            <button class="btn-outline" onclick="quitarLiberacion()">Liberar ya</button>
+            <span id="lib-estado" style="font-size:12.5px; color:#767b85;"></span>
+          </div>
+        </div>
         <div class="prize-grid" id="prizes-grid"></div>
       </div>
 
@@ -1283,6 +1293,40 @@ async function loadPrizes() {
 async function refreshPrizes() {
   prizes = await loadPrizes();
   renderPrizes();
+  cargarLiberacion();
+}
+
+function estadoLiberacion(f) {
+  var el = document.getElementById('lib-estado');
+  if (!el) return;
+  if (!f) { el.textContent = 'Estado: premios liberados.'; return; }
+  var p = f.split('-');
+  el.textContent = 'Estado: se liberan el ' + p[2] + '/' + p[1] + '/' + p[0] + '.';
+}
+
+async function cargarLiberacion() {
+  try {
+    var r = await supabaseClient.from('configuracion').select('valor').eq('clave', 'fecha_liberacion_premios').maybeSingle();
+    var f = (r.data && r.data.valor) || '';
+    var inp = document.getElementById('lib-fecha');
+    if (inp) inp.value = f;
+    estadoLiberacion(f);
+  } catch (e) { console.error(e); }
+}
+
+async function guardarLiberacion() {
+  var f = document.getElementById('lib-fecha').value;
+  if (!f) { alert('Elige una fecha, o usa "Liberar ya".'); return; }
+  var r = await supabaseClient.from('configuracion').upsert({ clave: 'fecha_liberacion_premios', valor: f });
+  if (r.error) { alert('No se pudo guardar. ¿Corriste supabase-liberacion-premios.sql? ' + r.error.message); return; }
+  estadoLiberacion(f);
+}
+
+async function quitarLiberacion() {
+  var r = await supabaseClient.from('configuracion').upsert({ clave: 'fecha_liberacion_premios', valor: '' });
+  if (r.error) { alert('No se pudo guardar. ' + r.error.message); return; }
+  document.getElementById('lib-fecha').value = '';
+  estadoLiberacion('');
 }
 
 function renderPrizes() {
