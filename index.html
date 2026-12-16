@@ -2891,7 +2891,7 @@ async function gateContinuar() {
   var emailEl = document.getElementById('gate-email'), codeEl = document.getElementById('gate-code'), btn = document.getElementById('gate-btn');
   var email = emailEl.value.trim().toLowerCase();
   gateMsg('', true);
-  if (codeEl.style.display === 'none') {
+  if (codeEl.style.display !== 'block') {
     if (!email) { gateMsg('Escribe tu correo.', true); return; }
     btn.disabled = true;
     var r = await supabaseClient.auth.signInWithOtp({ email: email, options: { shouldCreateUser: true } });
