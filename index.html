@@ -312,6 +312,20 @@
           <tbody id="users-tbody"></tbody>
         </table>
       </div>
+
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>📈 ¿De dónde salen los puntos?</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:12px;">Cada punto que gana o gasta un colaborador queda registrado aquí (se registra el servidor, no se puede alterar desde la app). Resumen de los últimos 60 días y detalle de los 300 movimientos más recientes.</p>
+        <div id="mov-resumen" style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;"></div>
+        <div class="toolbar">
+          <input type="text" id="mov-search" placeholder="Buscar por nombre..." oninput="renderMovimientos()">
+          <select id="mov-motivo" onchange="renderMovimientos()"><option value="todos">Todos los motivos</option></select>
+        </div>
+        <table>
+          <thead><tr><th>Fecha</th><th>Colaborador</th><th>Motivo</th><th style="text-align:right;">Puntos</th></tr></thead>
+          <tbody id="mov-tbody"></tbody>
+        </table>
+      </div>
     </div>
 
     <div id="section-aprender" class="section">
@@ -345,12 +359,17 @@
         </div>
         <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Catálogo oficial (10 puntos = $1.00 MXN, el valor del punto nunca se devalúa). Cambia los puntos aquí, no el valor del punto.</p>
         <div style="background:#f6f7f9; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
-          <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;">🔒 Fecha de liberación de premios</div>
-          <p style="font-size:12.5px; color:#767b85; margin-bottom:10px;">Hasta esa fecha los colaboradores ven la tienda y acumulan puntos, pero no pueden canjear. Sin fecha, los premios están liberados.</p>
+          <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;">🔒 Canje de premios</div>
+          <p style="font-size:12.5px; color:#767b85; margin-bottom:10px;">Mientras esté desactivado, los colaboradores pueden ver la tienda y acumular puntos, pero no pueden canjear. Al activarlo pueden pedir premios (si además pones una fecha, se abre hasta ese día).</p>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
+            <button class="btn-dark" id="canje-toggle" onclick="toggleCanje()">…</button>
+            <span id="canje-estado" style="font-size:13px; font-weight:700;"></span>
+          </div>
+          <div style="font-size:12.5px; color:#767b85; margin-bottom:6px;">Opcional: abrir canjes automáticamente desde una fecha.</div>
           <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
             <input type="date" id="lib-fecha" style="padding:8px 10px; border:1px solid #d9dce1; border-radius:8px;">
             <button class="btn-dark" onclick="guardarLiberacion()">Guardar fecha</button>
-            <button class="btn-outline" onclick="quitarLiberacion()">Liberar ya</button>
+            <button class="btn-outline" onclick="quitarLiberacion()">Quitar fecha</button>
             <span id="lib-estado" style="font-size:12.5px; color:#767b85;"></span>
           </div>
         </div>
@@ -676,6 +695,16 @@
         <option value="borrador">Borrador (no la ven)</option>
         <option value="publicada">Publicada</option>
       </select>
+    </div>
+    <div class="field"><label>Tipo</label>
+      <select id="lesson-tipo">
+        <option value="curso">🎓 Curso / lección</option>
+        <option value="reto">🎯 Reto</option>
+      </select>
+    </div>
+    <div class="field"><label>Publicar el (fecha y hora, opcional)</label>
+      <input type="datetime-local" id="lesson-publicar">
+      <div style="font-size:12px;color:#767b85;margin-top:6px;">Déjalo vacío para que aparezca de inmediato. Con fecha y estado "Publicada", se libera sola a esa hora y a los colaboradores les llega una notificación (les llega si abrieron la app después de que la programaste).</div>
     </div>
     <div id="lesson-msg" style="font-size:12.5px;color:#a06a06;"></div>
     <div class="modal-actions">
@@ -1006,6 +1035,62 @@ async function refreshUsers() {
   if (res.error) { alert('No se pudieron cargar los usuarios: ' + res.error.message); return; }
   users = res.data || [];
   renderUsers();
+  refreshMovimientos();
+}
+
+var movimientos = [];
+var MOTIVOS = { checkin: '🎡 Ruleta diaria', leccion: '🎓 Lección completada', minijuego: '🎮 Minijuego', cuestionario: '❓ Cuestionario semanal', encuesta: '📝 Encuesta', evidencia_wa: '📱 Evidencia WhatsApp', cumpleanos: '🎂 Cumpleaños', canje: '🎁 Canje de premio', ajuste: '🛠️ Ajuste de RH' };
+function motivoLabel(m) { return MOTIVOS[m] || m; }
+
+async function refreshMovimientos() {
+  var desde = new Date(Date.now() - 60 * 86400000).toISOString();
+  var r = await supabaseClient.from('puntos_movimientos').select('colaborador_id,delta,motivo,ref,creado_en').gte('creado_en', desde).order('creado_en', { ascending: false }).limit(2000);
+  if (r.error) { console.error(r.error); return; }
+  movimientos = r.data || [];
+  var sel = document.getElementById('mov-motivo');
+  if (sel && sel.options.length <= 1) {
+    Object.keys(MOTIVOS).forEach(function(k) { var o = document.createElement('option'); o.value = k; o.textContent = MOTIVOS[k]; sel.appendChild(o); });
+  }
+  var res = {};
+  movimientos.forEach(function(m) { var x = res[m.motivo] || (res[m.motivo] = { n: 0, pts: 0 }); x.n++; x.pts += m.delta; });
+  var box = document.getElementById('mov-resumen');
+  if (box) {
+    box.innerHTML = '';
+    Object.keys(res).sort(function(a, b) { return Math.abs(res[b].pts) - Math.abs(res[a].pts); }).forEach(function(k) {
+      var d = document.createElement('div');
+      d.style.cssText = 'background:#f6f7f9; border-radius:10px; padding:10px 14px; min-width:150px;';
+      d.innerHTML = '<div style="font-size:12px; color:#767b85;">' + motivoLabel(k) + '</div><div style="font-weight:800; font-size:18px;">' + (res[k].pts > 0 ? '+' : '') + res[k].pts.toLocaleString('es-MX') + ' pts</div><div style="font-size:11.5px; color:#767b85;">' + res[k].n + ' movimientos</div>';
+      box.appendChild(d);
+    });
+    if (!movimientos.length) box.innerHTML = '<span style="color:#767b85; font-size:13px;">Todavía no hay movimientos.</span>';
+  }
+  renderMovimientos();
+}
+
+function renderMovimientos() {
+  var tb = document.getElementById('mov-tbody');
+  if (!tb) return;
+  var q = (document.getElementById('mov-search').value || '').toLowerCase();
+  var mot = document.getElementById('mov-motivo').value;
+  var nombres = {};
+  users.forEach(function(u) { nombres[String(u.colaborador_id)] = u.nombre; });
+  var filas = movimientos.filter(function(m) {
+    if (mot !== 'todos' && m.motivo !== mot) return false;
+    return !q || (nombres[m.colaborador_id] || '').toLowerCase().indexOf(q) >= 0;
+  }).slice(0, 300);
+  tb.innerHTML = '';
+  filas.forEach(function(m) {
+    var tr = document.createElement('tr');
+    var f = new Date(m.creado_en);
+    var fecha = f.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+    var td = function(t, st) { var c = document.createElement('td'); c.textContent = t; if (st) c.style.cssText = st; return c; };
+    tr.appendChild(td(fecha));
+    tr.appendChild(td(nombres[m.colaborador_id] || ('ID ' + m.colaborador_id)));
+    tr.appendChild(td(motivoLabel(m.motivo)));
+    tr.appendChild(td((m.delta > 0 ? '+' : '') + m.delta, 'text-align:right; font-weight:700; color:' + (m.delta < 0 ? '#c0392b' : '#1e8e3e') + ';'));
+    tb.appendChild(tr);
+  });
+  if (!filas.length) { var tr2 = document.createElement('tr'); var c = document.createElement('td'); c.colSpan = 4; c.style.color = '#767b85'; c.textContent = 'Sin movimientos.'; tr2.appendChild(c); tb.appendChild(tr2); }
 }
 
 function fmtTel(t) {
@@ -1132,6 +1217,15 @@ function lessonContenidoTxt(l) {
   return t.join(' · ') || '—';
 }
 
+function fmtFechaHora(iso) {
+  var d = new Date(iso);
+  return d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
+}
+function aLocalInput(iso) {
+  var d = new Date(iso), p = function(n) { return String(n).padStart(2, '0'); };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+
 function renderLessons() {
   var cats = [];
   lessons.forEach(function(l) { if (cats.indexOf(l.categoria) === -1) cats.push(l.categoria); });
@@ -1145,8 +1239,12 @@ function renderLessons() {
     block.className = 'category-block';
     var rows = lessons.filter(function(l) { return l.categoria === cat; }).map(function(l) {
       var pub = l.estado === 'publicada';
-      return '<tr><td>' + bzEsc(l.titulo) + '</td><td>' + lessonContenidoTxt(l) + '</td><td>+' + (l.puntos || 0) + '</td>' +
-        '<td>' + (pub ? '<span style="color:#1e6a49;">Publicada</span>' : '<span style="color:#a06a06;">Borrador</span>') + '</td>' +
+      var futura = pub && l.publicar_en && new Date(l.publicar_en) > new Date();
+      var estadoHtml = futura ? '<span style="color:#2f6fd6;">⏰ Programada<br><small>' + fmtFechaHora(l.publicar_en) + '</small></span>'
+        : pub ? '<span style="color:#1e6a49;">Publicada' + (l.publicar_en ? '<br><small>' + fmtFechaHora(l.publicar_en) + '</small>' : '') + '</span>'
+        : '<span style="color:#a06a06;">Borrador</span>';
+      return '<tr><td>' + (l.tipo === 'reto' ? '🎯 ' : '') + bzEsc(l.titulo) + '</td><td>' + lessonContenidoTxt(l) + '</td><td>+' + (l.puntos || 0) + '</td>' +
+        '<td>' + estadoHtml + '</td>' +
         '<td class="row-actions"><button class="link-btn" onclick="openLessonModal(\'' + l.id + '\')">Editar</button>' +
         '<button class="link-btn danger" onclick="deleteLesson(\'' + l.id + '\')">Eliminar</button></td></tr>';
     }).join('');
@@ -1171,6 +1269,8 @@ function openLessonModal(id) {
     document.getElementById('lesson-link').value = l.enlace || '';
     document.getElementById('lesson-points').value = l.puntos || 10;
     document.getElementById('lesson-status').value = l.estado || 'borrador';
+    document.getElementById('lesson-tipo').value = l.tipo || 'curso';
+    document.getElementById('lesson-publicar').value = l.publicar_en ? aLocalInput(l.publicar_en) : '';
     cur.textContent = l.media_path ? 'Archivo actual: ' + l.media_tipo + ' (' + l.media_path.split('/').pop() + '). Si eliges otro, lo reemplaza.' : 'Sin archivo.';
     rw.style.display = l.media_path ? 'block' : 'none';
   } else {
@@ -1178,6 +1278,8 @@ function openLessonModal(id) {
     ['lesson-cat', 'lesson-title', 'lesson-text', 'lesson-link'].forEach(function(i) { document.getElementById(i).value = ''; });
     document.getElementById('lesson-points').value = 10;
     document.getElementById('lesson-status').value = 'borrador';
+    document.getElementById('lesson-tipo').value = 'curso';
+    document.getElementById('lesson-publicar').value = '';
     cur.textContent = '';
     rw.style.display = 'none';
   }
@@ -1198,7 +1300,9 @@ async function saveLesson() {
     contenido: document.getElementById('lesson-text').value.trim() || null,
     enlace: enlace || null,
     puntos: parseInt(document.getElementById('lesson-points').value) || 0,
-    estado: document.getElementById('lesson-status').value
+    estado: document.getElementById('lesson-status').value,
+    tipo: document.getElementById('lesson-tipo').value,
+    publicar_en: document.getElementById('lesson-publicar').value ? new Date(document.getElementById('lesson-publicar').value).toISOString() : null
   };
   var btn = document.getElementById('lesson-save-btn'), msg = document.getElementById('lesson-msg');
   var file = document.getElementById('lesson-file').files[0];
@@ -1299,24 +1403,45 @@ async function refreshPrizes() {
 function estadoLiberacion(f) {
   var el = document.getElementById('lib-estado');
   if (!el) return;
-  if (!f) { el.textContent = 'Estado: premios liberados.'; return; }
+  if (!f) { el.textContent = 'Sin fecha programada.'; return; }
   var p = f.split('-');
-  el.textContent = 'Estado: se liberan el ' + p[2] + '/' + p[1] + '/' + p[0] + '.';
+  el.textContent = 'Se abre el ' + p[2] + '/' + p[1] + '/' + p[0] + '.';
+}
+
+var canjeActivo = false;
+function pintarCanje() {
+  var b = document.getElementById('canje-toggle'), s = document.getElementById('canje-estado');
+  if (!b || !s) return;
+  b.textContent = canjeActivo ? 'Desactivar canje de premios' : 'Activar canje de premios';
+  s.textContent = canjeActivo ? '🟢 Canje ACTIVO: los colaboradores ya pueden pedir premios' : '🔴 Canje DESACTIVADO: solo pueden ver la tienda';
+  s.style.color = canjeActivo ? '#1e8e3e' : '#c0392b';
+}
+async function toggleCanje() {
+  var nuevo = !canjeActivo;
+  if (nuevo && !confirm('¿Activar el canje de premios? Los colaboradores podrán pedir premios con sus puntos. Confirma que ya tienes inventario y autorización.')) return;
+  var r = await supabaseClient.from('configuracion').upsert({ clave: 'canje_premios_activo', valor: nuevo ? '1' : '0' });
+  if (r.error) { alert('No se pudo guardar. ¿Corriste supabase-liberacion-premios.sql? ' + r.error.message); return; }
+  canjeActivo = nuevo;
+  pintarCanje();
 }
 
 async function cargarLiberacion() {
   try {
-    var r = await supabaseClient.from('configuracion').select('valor').eq('clave', 'fecha_liberacion_premios').maybeSingle();
-    var f = (r.data && r.data.valor) || '';
+    var r = await supabaseClient.from('configuracion').select('clave,valor').in('clave', ['fecha_liberacion_premios', 'canje_premios_activo']);
+    var cfg = {};
+    (r.data || []).forEach(function(x) { cfg[x.clave] = x.valor; });
+    var f = cfg.fecha_liberacion_premios || '';
     var inp = document.getElementById('lib-fecha');
     if (inp) inp.value = f;
     estadoLiberacion(f);
+    canjeActivo = cfg.canje_premios_activo === '1';
+    pintarCanje();
   } catch (e) { console.error(e); }
 }
 
 async function guardarLiberacion() {
   var f = document.getElementById('lib-fecha').value;
-  if (!f) { alert('Elige una fecha, o usa "Liberar ya".'); return; }
+  if (!f) { alert('Elige una fecha, o usa "Quitar fecha".'); return; }
   var r = await supabaseClient.from('configuracion').upsert({ clave: 'fecha_liberacion_premios', valor: f });
   if (r.error) { alert('No se pudo guardar. ¿Corriste supabase-liberacion-premios.sql? ' + r.error.message); return; }
   estadoLiberacion(f);
