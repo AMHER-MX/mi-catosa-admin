@@ -368,6 +368,14 @@
         </div>
         <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Catálogo oficial (10 puntos = $1.00 MXN, el valor del punto nunca se devalúa). Cambia los puntos aquí, no el valor del punto.</p>
         <div style="background:#f6f7f9; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
+          <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;">👁️ Tienda visible en la app</div>
+          <p style="font-size:12.5px; color:#767b85; margin-bottom:10px;">Apagada: la barra de abajo muestra <b>Ranking</b> en lugar de Tienda y en Perfil aparece "Próximamente: premios". Encendida: la pestaña <b>Tienda</b> regresa a la barra (el Ranking sigue en Perfil). Se aplica cuando el colaborador reabre la app.</p>
+          <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+            <button class="btn-dark" id="tienda-toggle" onclick="toggleTiendaVisible()">…</button>
+            <span id="tienda-estado" style="font-size:13px; font-weight:700;"></span>
+          </div>
+        </div>
+        <div style="background:#f6f7f9; border-radius:12px; padding:14px 16px; margin-bottom:16px;">
           <div style="font-weight:700; font-size:13.5px; margin-bottom:4px;">🔒 Canje de premios</div>
           <p style="font-size:12.5px; color:#767b85; margin-bottom:10px;">Mientras esté desactivado, los colaboradores pueden ver la tienda y acumular puntos, pero no pueden canjear. Al activarlo pueden pedir premios (si además pones una fecha, se abre hasta ese día).</p>
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:12px;">
@@ -1446,6 +1454,22 @@ function pintarCanje() {
   s.textContent = canjeActivo ? '🟢 Canje ACTIVO: los colaboradores ya pueden pedir premios' : '🔴 Canje DESACTIVADO: solo pueden ver la tienda';
   s.style.color = canjeActivo ? '#1e8e3e' : '#c0392b';
 }
+var tiendaVisible = false;
+function pintarTiendaVisible() {
+  var b = document.getElementById('tienda-toggle'), s = document.getElementById('tienda-estado');
+  if (!b || !s) return;
+  b.textContent = tiendaVisible ? 'Ocultar Tienda (mostrar Ranking)' : 'Mostrar Tienda en la app';
+  s.textContent = tiendaVisible ? '🟢 Tienda VISIBLE en la barra de la app' : '🔴 Tienda OCULTA: la app muestra Ranking y "Próximamente: premios"';
+  s.style.color = tiendaVisible ? '#1e8e3e' : '#c0392b';
+}
+async function toggleTiendaVisible() {
+  var nuevo = !tiendaVisible;
+  if (nuevo && !confirm('¿Mostrar la Tienda en la app? La pestaña Tienda reemplazará al Ranking en la barra de abajo.')) return;
+  var r = await supabaseClient.from('configuracion').upsert({ clave: 'tienda_visible', valor: nuevo ? '1' : '0' });
+  if (r.error) { alert('No se pudo guardar. ' + r.error.message); return; }
+  tiendaVisible = nuevo;
+  pintarTiendaVisible();
+}
 async function toggleCanje() {
   var nuevo = !canjeActivo;
   if (nuevo && !confirm('¿Activar el canje de premios? Los colaboradores podrán pedir premios con sus puntos. Confirma que ya tienes inventario y autorización.')) return;
@@ -1457,7 +1481,7 @@ async function toggleCanje() {
 
 async function cargarLiberacion() {
   try {
-    var r = await supabaseClient.from('configuracion').select('clave,valor').in('clave', ['fecha_liberacion_premios', 'canje_premios_activo']);
+    var r = await supabaseClient.from('configuracion').select('clave,valor').in('clave', ['fecha_liberacion_premios', 'canje_premios_activo', 'tienda_visible']);
     var cfg = {};
     (r.data || []).forEach(function(x) { cfg[x.clave] = x.valor; });
     var f = cfg.fecha_liberacion_premios || '';
@@ -1466,6 +1490,8 @@ async function cargarLiberacion() {
     estadoLiberacion(f);
     canjeActivo = cfg.canje_premios_activo === '1';
     pintarCanje();
+    tiendaVisible = cfg.tienda_visible === '1';
+    pintarTiendaVisible();
   } catch (e) { console.error(e); }
 }
 
