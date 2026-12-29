@@ -202,6 +202,7 @@
     <div class="nav-item" data-section="accesos" onclick="goToSection('accesos')"><span class="ni">🔐</span><span class="nl">Accesos (aprobar)</span><span id="accesos-badge" class="nav-badge" style="display:none;"></span></div>
     <div class="nav-item" data-section="compartidos" onclick="goToSection('compartidos')"><span class="ni">📲</span><span class="nl">Compartidos (verificar)</span><span id="compartidos-badge" class="nav-badge" style="display:none;"></span></div>
     <div class="nav-item" data-section="reconocimientos" onclick="goToSection('reconocimientos')"><span class="ni">🏅</span><span class="nl">Reconocimientos</span></div>
+    <div class="nav-item" data-section="insignias" onclick="goToSection('insignias')"><span class="ni">🎖️</span><span class="nl">Insignias</span></div>
     <div class="nav-group">Contenido y juegos</div>
     <div class="nav-item" data-section="aprender" onclick="goToSection('aprender')"><span class="ni">🎓</span><span class="nl">Aprender / Contenido</span></div>
     <div class="nav-item" data-section="trivias" onclick="goToSection('trivias')"><span class="ni">❓</span><span class="nl">Trivias y preguntas</span></div>
@@ -515,6 +516,17 @@
       </div>
     </div>
 
+    <div id="section-insignias" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>🎖️ Insignias</h2><button class="btn-dark" onclick="openInsigniaModal()">+ Nueva insignia</button></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Las insignias se ganan solas cuando el colaborador llega a la meta (por ejemplo, 1,000 puntos ganados o 7 días seguidos). Aquí creas, editas, desactivas o eliminas. Una insignia nueva puede avisar a quienes ya cumplen la meta. Los cambios llegan a la app la próxima vez que se abra.</p>
+        <table>
+          <thead><tr><th>Insignia</th><th>Descripción</th><th>Se gana al llegar a…</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="insignias-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <div id="section-avisos" class="section">
       <div class="panel-card">
         <div class="panel-card-head">
@@ -611,6 +623,34 @@
           <tbody id="rec-tbody"></tbody>
         </table>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-insignia">
+  <div class="modal-box" style="max-width:600px;">
+    <h2 id="ins-titulo">Nueva insignia</h2>
+    <input type="hidden" id="ins-id">
+    <div style="display:flex; align-items:center; gap:14px; background:#f6f7f9; border-radius:12px; padding:12px 14px; margin-bottom:12px;">
+      <div id="ins-prev-icon" style="width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; color:#fff; font-size:28px; flex-shrink:0;"></div>
+      <div><div id="ins-prev-nombre" style="font-weight:800;">Nombre</div><div id="ins-prev-desc" style="font-size:12px; color:#767b85;">Descripción</div></div>
+    </div>
+    <div class="field"><label>Nombre</label><input type="text" id="ins-nombre" maxlength="40" placeholder="Ej. Piloto Experto" oninput="insPrev()"></div>
+    <div class="field"><label>Descripción corta (lo que ve el colaborador)</label><input type="text" id="ins-desc" maxlength="70" placeholder="Ej. Gana 2,000 pts" oninput="insPrev()"></div>
+    <div class="field"><label>Icono</label><div id="ins-iconos" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(42px,1fr)); gap:6px; max-height:170px; overflow:auto; padding:4px;"></div></div>
+    <div class="field"><label>Color</label><div id="ins-colores" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;"></div></div>
+    <div class="field"><label>Se gana cuando el colaborador…</label>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <span>llegue a</span>
+        <input type="number" id="ins-meta" min="1" style="width:110px;" value="100" oninput="insPrev()">
+        <select id="ins-campo" style="flex:1;" onchange="insPrev()"></select>
+      </div>
+      <div id="ins-resumen" style="font-size:12px; color:#767b85; margin-top:6px;"></div>
+    </div>
+    <div class="field"><label><input type="checkbox" id="ins-activa" checked style="width:auto;margin-right:6px;">Activa (visible en la app)</label></div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-insignia')">Cancelar</button>
+      <button class="btn-dark" onclick="saveInsignia()">Guardar</button>
     </div>
   </div>
 </div>
@@ -1033,6 +1073,7 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/ionicons@5.5.3/dist/ionicons/ionicons.esm.js"></script>
 <script>
 var SUPABASE_URL = 'https://cadmrfhhvdgyxcqabond.supabase.co';
 var SUPABASE_KEY = 'sb_publishable_pJ_qf4mGkDXIMNfOsunfhg_XHRdYoB8';
@@ -1071,7 +1112,8 @@ function goToSection(name) {
     compartidos: ['Compartidos', 'Verifica las capturas de publicaciones compartidas en redes'],
     terminos: ['Términos y condiciones', 'Lo que aceptan los colaboradores al entrar'],
     avisos: ['Avisos y ausencias', 'Comunicados oficiales y vacaciones avisadas por el personal'],
-    reconocimientos: ['Reconocimientos', 'Empleado del Mes y Empleado del Año']
+    reconocimientos: ['Reconocimientos', 'Empleado del Mes y Empleado del Año'],
+    insignias: ['Insignias', 'Crea o quita insignias y define a cuántos puntos (o logros) se ganan']
   };
   document.getElementById('page-title').textContent = titles[name][0];
   document.getElementById('page-sub').textContent = titles[name][1];
@@ -1164,6 +1206,155 @@ function renderMovimientos() {
     tb.appendChild(tr);
   });
   if (!filas.length) { var tr2 = document.createElement('tr'); var c = document.createElement('td'); c.colSpan = 4; c.style.color = '#767b85'; c.textContent = 'Sin movimientos.'; tr2.appendChild(c); tb.appendChild(tr2); }
+}
+
+// ===== Insignias =====
+var insignias = [];
+var INS_CAMPOS = [
+  ['ganados', 'puntos ganados en total'],
+  ['racha_max', 'días seguidos (su racha más larga)'],
+  ['dias_activos', 'días con puntos'],
+  ['lecciones', 'lecciones o retos completados'],
+  ['preguntas', 'preguntas del día acertadas'],
+  ['checkins', 'giros de ruleta'],
+  ['minijuegos', 'minijuegos ganados'],
+  ['encuestas', 'encuestas contestadas'],
+  ['compartidos', 'publicaciones compartidas (verificadas)'],
+  ['evidencias', 'evidencias de WhatsApp'],
+  ['cumple', 'regalo de cumpleaños recibido'],
+  ['canjes', 'premios canjeados']
+];
+var INS_ICONOS = 'trophy ribbon medal diamond star sparkles flame flash bonfire rocket footsteps podium flag shield-checkmark shield key lock-closed checkmark-circle thumbs-up heart happy rose leaf flower sunny moon snow water thunderstorm earth planet compass map navigate car bus airplane boat bicycle construct hammer build settings speedometer time timer hourglass stopwatch alarm calendar calendar-number book school library bulb help-circle extension-puzzle dice game-controller chatbubbles megaphone share-social people man woman accessibility hand-left logo-whatsapp gift cart basket cash card wallet storefront business briefcase home globe wifi notifications mail call camera image musical-notes film color-palette brush pencil create document-text clipboard pizza cafe beer fitness barbell paw fish umbrella glasses telescope magnet battery-full layers cube albums apps grid'.split(' ');
+var INS_COLORES = ['#2f9fe0', '#5aab36', '#f2a71b', '#7b5bb5', '#e8692c', '#e53935', '#00897b', '#3949ab', '#6d4c41', '#546e7a', '#d81b60'];
+var insSel = { icono: 'ribbon', color: '#2f9fe0' };
+
+function insCampoTxt(c) { var f = INS_CAMPOS.find(function(x) { return x[0] === c; }); return f ? f[1] : c; }
+
+async function refreshInsignias() {
+  var r = await supabaseClient.from('insignias').select('*').order('orden', { ascending: true }).order('creado_en', { ascending: true });
+  if (r.error) {
+    var tb0 = document.getElementById('insignias-tbody');
+    if (tb0) tb0.innerHTML = '<tr><td colspan="5" style="color:#c0392b;">No se pudieron cargar las insignias. ¿Corriste supabase-insignias.sql? ' + bzEsc(r.error.message) + '</td></tr>';
+    return;
+  }
+  insignias = r.data || [];
+  renderInsignias();
+}
+
+function insIconoHtml(ic, color, size) {
+  return '<span style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;background:' + bzEsc(color) + ';color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:' + Math.round(size * 0.55) + 'px;"><ion-icon name="' + bzEsc(ic) + '"></ion-icon></span>';
+}
+
+function renderInsignias() {
+  var tb = document.getElementById('insignias-tbody');
+  if (!tb) return;
+  tb.innerHTML = '';
+  insignias.forEach(function(b) {
+    var tr = document.createElement('tr');
+    tr.innerHTML =
+      '<td><div style="display:flex;align-items:center;gap:10px;">' + insIconoHtml(b.icono, b.color, 38) + '<b>' + bzEsc(b.nombre) + '</b></div></td>' +
+      '<td>' + bzEsc(b.descripcion || '') + '</td>' +
+      '<td>' + Number(b.meta).toLocaleString('es-MX') + ' ' + bzEsc(insCampoTxt(b.campo)) + '</td>' +
+      '<td>' + (b.activa ? '<span style="color:#1e8e3e;font-weight:700;">Activa</span>' : '<span style="color:#9aa1ab;">Desactivada</span>') + '</td>' +
+      '<td class="row-actions"><button class="link-btn" onclick="openInsigniaModal(\'' + b.id + '\')">Editar</button> <button class="link-btn" style="color:#c0392b;" onclick="deleteInsignia(\'' + b.id + '\')">Eliminar</button></td>';
+    tb.appendChild(tr);
+  });
+  if (!insignias.length) tb.innerHTML = '<tr><td colspan="5" style="color:#9aa1ab;">Todavía no hay insignias. Crea la primera con "+ Nueva insignia".</td></tr>';
+}
+
+function insDibujarPickers() {
+  var gi = document.getElementById('ins-iconos');
+  gi.innerHTML = '';
+  INS_ICONOS.forEach(function(n) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.title = n;
+    b.style.cssText = 'height:40px;border-radius:10px;border:2px solid ' + (n === insSel.icono ? '#f2a71b' : '#e4e6ea') + ';background:' + (n === insSel.icono ? '#fff4de' : '#fff') + ';cursor:pointer;font-size:22px;display:flex;align-items:center;justify-content:center;color:#2b2f36;';
+    b.innerHTML = '<ion-icon name="' + n + '"></ion-icon>';
+    b.onclick = function() { insSel.icono = n; insDibujarPickers(); insPrev(); };
+    gi.appendChild(b);
+  });
+  var gc = document.getElementById('ins-colores');
+  gc.innerHTML = '';
+  INS_COLORES.forEach(function(c) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.style.cssText = 'width:30px;height:30px;border-radius:50%;cursor:pointer;background:' + c + ';border:3px solid ' + (c === insSel.color ? '#111' : '#fff') + ';box-shadow:0 0 0 1px #d5d8de;';
+    b.onclick = function() { insSel.color = c; insDibujarPickers(); insPrev(); };
+    gc.appendChild(b);
+  });
+  var inp = document.createElement('input');
+  inp.type = 'color';
+  inp.value = insSel.color;
+  inp.title = 'Otro color';
+  inp.style.cssText = 'width:36px;height:30px;padding:0;border:none;background:none;cursor:pointer;';
+  inp.oninput = function() { insSel.color = inp.value; insPrev(); };
+  inp.onchange = function() { insDibujarPickers(); };
+  gc.appendChild(inp);
+}
+
+function insPrev() {
+  var n = document.getElementById('ins-nombre').value.trim() || 'Nombre';
+  var d = document.getElementById('ins-desc').value.trim() || 'Descripción';
+  var pv = document.getElementById('ins-prev-icon');
+  pv.style.background = insSel.color;
+  pv.innerHTML = '<ion-icon name="' + insSel.icono + '"></ion-icon>';
+  document.getElementById('ins-prev-nombre').textContent = n;
+  document.getElementById('ins-prev-desc').textContent = d;
+  var meta = parseInt(document.getElementById('ins-meta').value) || 0;
+  document.getElementById('ins-resumen').textContent = meta > 0 ? 'Se otorga al llegar a ' + meta.toLocaleString('es-MX') + ' ' + insCampoTxt(document.getElementById('ins-campo').value) + '.' : '';
+}
+
+function openInsigniaModal(id) {
+  var sel = document.getElementById('ins-campo');
+  if (!sel.options.length) INS_CAMPOS.forEach(function(c) { var o = document.createElement('option'); o.value = c[0]; o.textContent = c[1]; sel.appendChild(o); });
+  var b = id ? insignias.find(function(x) { return x.id === id; }) : null;
+  document.getElementById('ins-titulo').textContent = b ? 'Editar insignia' : 'Nueva insignia';
+  document.getElementById('ins-id').value = b ? b.id : '';
+  document.getElementById('ins-nombre').value = b ? b.nombre : '';
+  document.getElementById('ins-desc').value = b ? (b.descripcion || '') : '';
+  document.getElementById('ins-meta').value = b ? b.meta : 100;
+  sel.value = b ? b.campo : 'ganados';
+  document.getElementById('ins-activa').checked = b ? !!b.activa : true;
+  insSel = { icono: b ? b.icono : 'ribbon', color: b ? b.color : '#2f9fe0' };
+  insDibujarPickers();
+  insPrev();
+  openModal('modal-insignia');
+}
+
+async function saveInsignia() {
+  var nombre = document.getElementById('ins-nombre').value.trim();
+  var meta = parseInt(document.getElementById('ins-meta').value);
+  if (!nombre) { alert('Escribe el nombre de la insignia.'); return; }
+  if (!(meta > 0)) { alert('La meta debe ser un número mayor a 0.'); return; }
+  var id = document.getElementById('ins-id').value;
+  var nueva = !id;
+  if (nueva) id = 'ins' + Date.now().toString(36);
+  var previa = insignias.find(function(x) { return x.id === id; });
+  var fila = {
+    id: id,
+    nombre: nombre,
+    descripcion: document.getElementById('ins-desc').value.trim(),
+    icono: insSel.icono,
+    color: insSel.color,
+    campo: document.getElementById('ins-campo').value,
+    meta: meta,
+    activa: document.getElementById('ins-activa').checked,
+    orden: previa ? previa.orden : (insignias.reduce(function(m, x) { return Math.max(m, x.orden || 0); }, 0) + 10)
+  };
+  var r = await supabaseClient.from('insignias').upsert(fila);
+  if (r.error) { alert('No se pudo guardar: ' + r.error.message); return; }
+  closeModal('modal-insignia');
+  await refreshInsignias();
+}
+
+async function deleteInsignia(id) {
+  var b = insignias.find(function(x) { return x.id === id; });
+  if (!b) return;
+  if (!confirm('¿Eliminar la insignia "' + b.nombre + '"? Dejará de verse en la app para todos. Si solo quieres ocultarla, mejor desactívala desde Editar.')) return;
+  var r = await supabaseClient.from('insignias').delete().eq('id', id);
+  if (r.error) { alert('No se pudo eliminar: ' + r.error.message); return; }
+  await refreshInsignias();
 }
 
 function notaAjusteDe(ref) {
@@ -3256,6 +3447,7 @@ refreshAvisos();
 refreshDashboard();
   refreshSolicitudes();
   refreshCompartidos();
+  refreshInsignias();
 }
 
 // ===== Acceso al panel (solo administradores) =====
