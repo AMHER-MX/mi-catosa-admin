@@ -719,6 +719,11 @@
     </div>
     <div class="field"><label>Enlace (opcional: YouTube, Drive, página web)</label><input type="text" id="lesson-link" placeholder="https://..."></div>
     <div class="field"><label>Puntos al completarla</label><input type="number" id="lesson-points" value="10"></div>
+    <div class="field"><label>❓ Preguntas de comprobación (recomendado)</label>
+      <div style="font-size:12px;color:#767b85;margin-bottom:8px;">Para confirmar que sí vieron o leyeron el contenido. Los puntos se dan <b>solo si contestan bien todas</b> (pueden reintentar y ven la explicación de lo que fallen). Sin preguntas, los puntos se dan al marcar la casilla.</div>
+      <div id="lesson-qs"></div>
+      <button type="button" class="btn-outline" onclick="addLessonQ()">+ Agregar pregunta</button>
+    </div>
     <div class="field"><label>Estado</label>
       <select id="lesson-status">
         <option value="borrador">Borrador (no la ven)</option>
@@ -1304,6 +1309,62 @@ function renderLessons() {
   });
 }
 
+// ===== Preguntas de comprobación de una lección =====
+var lessonQs = [];
+function qaEsc(t) { return bzEsc(t).replace(/"/g, '&quot;'); }
+function renderLessonQs() {
+  var box = document.getElementById('lesson-qs');
+  if (!lessonQs.length) { box.innerHTML = '<div style="font-size:12.5px;color:#9aa1ab;margin-bottom:8px;">Sin preguntas todavía.</div>'; return; }
+  box.innerHTML = lessonQs.map(function(q, i) {
+    var ops = q.opciones.map(function(o, j) {
+      return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">' +
+        '<input type="radio" name="lq-correcta-' + i + '" ' + (q.correcta === j ? 'checked' : '') + ' onchange="setLessonQCorrect(' + i + ',' + j + ')" title="Respuesta correcta" style="width:auto;">' +
+        '<input type="text" value="' + qaEsc(o) + '" placeholder="Opción ' + (j + 1) + (j > 1 ? ' (opcional)' : '') + '" oninput="setLessonQOpt(' + i + ',' + j + ',this.value)" style="flex:1;"></div>';
+    }).join('');
+    return '<div style="border:1px solid #e3e5e9;border-radius:10px;padding:10px;margin-bottom:10px;background:#fafbfc;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:12.5px;">Pregunta ' + (i + 1) + '</b><button type="button" class="link-btn danger" onclick="delLessonQ(' + i + ')">Quitar</button></div>' +
+      '<input type="text" value="' + qaEsc(q.texto) + '" placeholder="Escribe la pregunta" oninput="setLessonQ(' + i + ',\'texto\',this.value)" style="width:100%;margin-bottom:8px;">' +
+      '<div style="font-size:11.5px;color:#767b85;margin-bottom:4px;">Marca el círculo de la respuesta correcta:</div>' + ops +
+      '<input type="text" value="' + qaEsc(q.explicacion) + '" placeholder="Explicación (se muestra cuando fallan)" oninput="setLessonQ(' + i + ',\'explicacion\',this.value)" style="width:100%;margin-top:4px;">' +
+      '</div>';
+  }).join('');
+}
+function addLessonQ() { lessonQs.push({ texto: '', opciones: ['', '', '', ''], correcta: 0, explicacion: '' }); renderLessonQs(); }
+function delLessonQ(i) { lessonQs.splice(i, 1); renderLessonQs(); }
+function setLessonQ(i, campo, v) { lessonQs[i][campo] = v; }
+function setLessonQOpt(i, j, v) { lessonQs[i].opciones[j] = v; }
+function setLessonQCorrect(i, j) { lessonQs[i].correcta = j; }
+async function cargarLessonQs(id) {
+  lessonQs = [];
+  renderLessonQs();
+  if (!id) return;
+  var r = await supabaseClient.rpc('admin_preguntas_leccion', { p_id: id });
+  if (r.error || !r.data) return;
+  lessonQs = r.data.map(function(q) {
+    var ops = (q.opciones || []).slice(0, 4);
+    while (ops.length < 4) ops.push('');
+    return { texto: q.texto || '', opciones: ops, correcta: q.correcta || 0, explicacion: q.explicacion || '' };
+  });
+  renderLessonQs();
+}
+// Devuelve la lista limpia para guardar, o null si hay un error (ya avisó).
+function lessonQsParaGuardar() {
+  var out = [];
+  for (var i = 0; i < lessonQs.length; i++) {
+    var q = lessonQs[i];
+    var texto = q.texto.trim();
+    if (!texto && q.opciones.every(function(o) { return !o.trim(); })) continue;
+    var idxs = [], ops = [];
+    q.opciones.forEach(function(o, j) { if (o.trim()) { idxs.push(j); ops.push(o.trim()); } });
+    if (!texto) { alert('La pregunta ' + (i + 1) + ' no tiene texto.'); return null; }
+    if (ops.length < 2) { alert('La pregunta ' + (i + 1) + ' necesita al menos 2 opciones.'); return null; }
+    var nueva = idxs.indexOf(q.correcta);
+    if (nueva < 0) { alert('En la pregunta ' + (i + 1) + ' marcaste como correcta una opción vacía.'); return null; }
+    out.push({ texto: texto, opciones: ops, correcta: nueva, explicacion: (q.explicacion || '').trim() });
+  }
+  return out;
+}
+
 function openLessonModal(id) {
   document.getElementById('lesson-edit-id').value = id || '';
   document.getElementById('lesson-file').value = '';
@@ -1334,6 +1395,7 @@ function openLessonModal(id) {
     cur.textContent = '';
     rw.style.display = 'none';
   }
+  cargarLessonQs(id || null);
   openModal('modal-lesson');
 }
 
@@ -1373,9 +1435,14 @@ async function saveLesson() {
     } else if (old && document.getElementById('lesson-file-remove').checked && old.media_path) {
       row.media_path = null; row.media_tipo = null; borrarViejo = old.media_path;
     }
-    var r = id ? await supabaseClient.from('lecciones').update(row).eq('id', id)
-               : await supabaseClient.from('lecciones').insert(row);
+    var qsGuardar = lessonQsParaGuardar();
+    if (qsGuardar === null) return;
+    var r = id ? await supabaseClient.from('lecciones').update(row).eq('id', id).select('id').single()
+               : await supabaseClient.from('lecciones').insert(row).select('id').single();
     if (r.error) { alert('No se pudo guardar: ' + r.error.message); return; }
+    var lecId = r.data && r.data.id ? r.data.id : id;
+    var rq = await supabaseClient.rpc('guardar_preguntas_leccion', { p_id: lecId, p_preguntas: qsGuardar });
+    if (rq.error) { alert('La lección se guardó, pero no las preguntas: ' + rq.error.message + '. ¿Corriste supabase-preguntas-lecciones.sql?'); }
     if (borrarViejo) await supabaseClient.storage.from('lecciones').remove([borrarViejo]);
     closeModal('modal-lesson');
     await refreshLessons();
