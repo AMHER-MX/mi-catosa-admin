@@ -625,7 +625,7 @@
         <tbody id="hp-tbody"></tbody>
       </table>
     </div>
-    <div style="font-size:11.5px; color:#767b85; margin-top:8px;">Tope semanal: 300 pts (no cuentan cumpleaños ni ajustes de RH). Si un premio llega recortado o en 0, fue por el tope.</div>
+    <div style="font-size:11.5px; color:#767b85; margin-top:8px;">Ya no hay tope semanal. Los movimientos en 0 o recortados son anteriores a que se quitó el tope.</div>
     <div class="modal-actions">
       <button class="btn-outline" onclick="closeModal('modal-historial-pts')">Cerrar</button>
     </div>
@@ -1189,8 +1189,8 @@ async function verHistorialPuntos(id) {
     var det = motivoLabel(m.motivo);
     if (m.motivo === 'leccion') { var l = lessons.find(function(x) { return String(x.id) === String(m.ref); }); if (l) det += ': ' + l.titulo; }
     var nota = '';
-    if (m.motivo !== 'cumpleanos' && m.motivo !== 'ajuste' && m.motivo !== 'canje' && m.delta === 0) nota = ' — tope semanal alcanzado';
-    else if (m.motivo === 'minijuego' && m.delta > 0 && m.delta < 30) nota = ' — recortado por el tope semanal (le tocaban 30)';
+    if (m.motivo !== 'cumpleanos' && m.motivo !== 'ajuste' && m.motivo !== 'canje' && m.delta === 0) nota = ' — no sumó por el antiguo tope semanal';
+    else if (m.motivo === 'minijuego' && m.delta > 0 && m.delta < 30) nota = ' — recortado por el antiguo tope semanal (le tocaban 30)';
     td(tr, det + nota, nota ? 'color:#b45309;' : '');
     td(tr, (m.delta > 0 ? '+' : '') + m.delta, 'text-align:right; font-weight:700; color:' + (m.delta < 0 ? '#c0392b' : (m.delta === 0 ? '#b45309' : '#1e8e3e')) + ';');
     tb.appendChild(tr);
