@@ -669,7 +669,7 @@
         <option>Monclova</option>
         <option>Piedras Negras</option>
       </select></div>
-    <div class="field"><label>Puntos</label><input type="number" id="user-edit-points"></div>
+    <div class="field"><label>Puntos (si los cambias, te pedirá el motivo y quedará en su historial)</label><input type="number" id="user-edit-points"></div>
     <div class="field"><label><input type="checkbox" id="user-edit-jefe" style="width:auto;margin-right:6px;">Jefe de departamento (puede nominar al Colaborador del Año)</label></div>
     <div class="modal-actions">
       <button class="btn-outline" onclick="closeModal('modal-user')">Cancelar</button>
@@ -1166,6 +1166,13 @@ function renderMovimientos() {
   if (!filas.length) { var tr2 = document.createElement('tr'); var c = document.createElement('td'); c.colSpan = 4; c.style.color = '#767b85'; c.textContent = 'Sin movimientos.'; tr2.appendChild(c); tb.appendChild(tr2); }
 }
 
+function notaAjusteDe(ref) {
+  ref = String(ref || '');
+  if (ref.indexOf('reposicion-tope') === 0) return 'reposición de puntos recortados por el antiguo tope semanal';
+  var m = /^ajuste-\d+-(.*)$/.exec(ref);
+  return m ? m[1] : (ref || 'sin detalle');
+}
+
 async function verHistorialPuntos(id) {
   var u = users.find(function(x) { return x.id === id; });
   if (!u) return;
@@ -1188,6 +1195,7 @@ async function verHistorialPuntos(id) {
     td(tr, f.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }));
     var det = motivoLabel(m.motivo);
     if (m.motivo === 'leccion') { var l = lessons.find(function(x) { return String(x.id) === String(m.ref); }); if (l) det += ': ' + l.titulo; }
+    if (m.motivo === 'ajuste') det += ': ' + notaAjusteDe(m.ref);
     var nota = '';
     if (m.motivo !== 'cumpleanos' && m.motivo !== 'ajuste' && m.motivo !== 'canje' && m.delta === 0) nota = ' — no sumó por el antiguo tope semanal';
     else if (m.motivo === 'minijuego' && m.delta > 0 && m.delta < 30) nota = ' — recortado por el antiguo tope semanal (le tocaban 30)';
@@ -1294,13 +1302,24 @@ async function saveUser() {
     departamento: document.getElementById('user-edit-dept').value,
     rol: document.getElementById('user-edit-role').value,
     sucursal: document.getElementById('user-edit-branch').value || null,
-    puntos: parseInt(document.getElementById('user-edit-points').value) || 0,
     es_jefe: document.getElementById('user-edit-jefe').checked
   };
+  // Los puntos se ajustan aparte, con motivo, para que quede en el historial del colaborador.
+  var nuevosPuntos = parseInt(document.getElementById('user-edit-points').value) || 0;
+  var difPuntos = nuevosPuntos - (u.puntos || 0);
+  var notaAjuste = '';
+  if (difPuntos !== 0) {
+    notaAjuste = (prompt('Cambiaste los puntos de ' + u.nombre + ' (' + (difPuntos > 0 ? '+' : '') + difPuntos + ').\n\nEscribe el motivo (lo verá el colaborador en su historial):', '') || '').trim();
+    if (!notaAjuste) { alert('Para cambiar los puntos hay que escribir un motivo. No se guardó nada.'); return; }
+  }
   // Si cambia el correo, su cuenta anterior se desliga; entrará con el correo nuevo.
   if ((u.correo || '').toLowerCase() !== correo) cambios.auth_user_id = null;
   var upd = await supabaseClient.from('usuarios').update(cambios).eq('id', id);
   if (upd.error) { alert('No se pudo guardar: ' + upd.error.message); return; }
+  if (difPuntos !== 0) {
+    var aj = await supabaseClient.rpc('admin_ajustar_puntos', { p_colaborador: String(u.colaborador_id), p_delta: difPuntos, p_nota: notaAjuste });
+    if (aj.error) { alert('Se guardaron los datos, pero no se pudo ajustar los puntos: ' + aj.error.message); }
+  }
   closeModal('modal-user');
   await refreshUsers();
 }
