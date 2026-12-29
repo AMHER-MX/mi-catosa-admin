@@ -200,6 +200,7 @@
     <div class="nav-group">Personas</div>
     <div class="nav-item" data-section="usuarios" onclick="goToSection('usuarios')"><span class="ni">👥</span><span class="nl">Usuarios y puntos</span></div>
     <div class="nav-item" data-section="accesos" onclick="goToSection('accesos')"><span class="ni">🔐</span><span class="nl">Accesos (aprobar)</span><span id="accesos-badge" class="nav-badge" style="display:none;"></span></div>
+    <div class="nav-item" data-section="compartidos" onclick="goToSection('compartidos')"><span class="ni">📲</span><span class="nl">Compartidos (verificar)</span><span id="compartidos-badge" class="nav-badge" style="display:none;"></span></div>
     <div class="nav-item" data-section="reconocimientos" onclick="goToSection('reconocimientos')"><span class="ni">🏅</span><span class="nl">Reconocimientos</span></div>
     <div class="nav-group">Contenido y juegos</div>
     <div class="nav-item" data-section="aprender" onclick="goToSection('aprender')"><span class="ni">🎓</span><span class="nl">Aprender / Contenido</span></div>
@@ -499,6 +500,17 @@
         <table>
           <thead><tr><th>Fecha</th><th>Nombre escrito</th><th>Correo</th><th>Tipo</th><th>Estado</th><th></th></tr></thead>
           <tbody id="solicitudes-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="section-compartidos" class="section">
+      <div class="panel-card">
+        <div class="panel-card-head"><h2>📲 Publicaciones compartidas</h2></div>
+        <p style="font-size:12.5px; color:#767b85; margin-bottom:16px;">Los colaboradores suben una captura de su publicación (de Sociales o de una promoción). Abre la captura, comprueba que sea una publicación real en sus redes y aprueba: se le suman 5 pts (una sola vez por publicación). Si no es válida, recházala y podrá enviar otra.</p>
+        <table>
+          <thead><tr><th>Fecha</th><th>Colaborador</th><th>Publicación</th><th>Captura</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="compartidos-tbody"></tbody>
         </table>
       </div>
     </div>
@@ -1034,6 +1046,7 @@ function goToSection(name) {
     bot: ['Bot / Ayuda', 'Preguntas frecuentes y casos escalados a RH/Gerencia'],
     buzon: ['Buzón / Encuestas', 'Encuestas de opción múltiple y sugerencias del personal'],
     accesos: ['Accesos', 'Aprueba o rechaza los registros nuevos de colaboradores'],
+    compartidos: ['Compartidos', 'Verifica las capturas de publicaciones compartidas en redes'],
     terminos: ['Términos y condiciones', 'Lo que aceptan los colaboradores al entrar'],
     avisos: ['Avisos y ausencias', 'Comunicados oficiales y vacaciones avisadas por el personal'],
     reconocimientos: ['Reconocimientos', 'Empleado del Mes y Empleado del Año']
@@ -1077,7 +1090,7 @@ async function cargarStatsPreguntas() {
 }
 
 var movimientos = [];
-var MOTIVOS = { checkin: '🎡 Ruleta diaria', leccion: '🎓 Lección completada', minijuego: '🎮 Minijuego', cuestionario: '❓ Cuestionario semanal', encuesta: '📝 Encuesta', evidencia_wa: '📱 Evidencia WhatsApp', cumpleanos: '🎂 Cumpleaños', canje: '🎁 Canje de premio', ajuste: '🛠️ Ajuste de RH' };
+var MOTIVOS = { checkin: '🎡 Ruleta diaria', leccion: '🎓 Lección completada', minijuego: '🎮 Minijuego', cuestionario: '❓ Cuestionario semanal', encuesta: '📝 Encuesta', evidencia_wa: '📱 Evidencia WhatsApp', compartir: '📲 Compartir en redes', cumpleanos: '🎂 Cumpleaños', canje: '🎁 Canje de premio', ajuste: '🛠️ Ajuste de RH' };
 function motivoLabel(m) { return MOTIVOS[m] || m; }
 
 async function refreshMovimientos() {
@@ -3107,6 +3120,7 @@ refreshTerminos();
 refreshAvisos();
 refreshDashboard();
   refreshSolicitudes();
+  refreshCompartidos();
 }
 
 // ===== Acceso al panel (solo administradores) =====
@@ -3198,6 +3212,43 @@ async function resolverSolicitud(id, aprobar) {
   var r = await supabaseClient.rpc(aprobar ? 'aprobar_solicitud' : 'rechazar_solicitud', { p_id: id });
   if (r.error) { alert('No se pudo: ' + r.error.message); return; }
   await refreshSolicitudes();
+}
+
+// ===== Compartidos: verificar capturas =====
+var compartidosLista = [];
+async function refreshCompartidos() {
+  var res = await supabaseClient.from('compartidos').select('*').order('creado_en', { ascending: false }).limit(200);
+  if (res.error) { compartidosLista = []; return; }
+  compartidosLista = res.data || [];
+  var pend = compartidosLista.filter(function(x) { return x.estado === 'pendiente'; }).length;
+  var badge = document.getElementById('compartidos-badge');
+  badge.textContent = pend; badge.style.display = pend ? 'inline-block' : 'none';
+  var tbody = document.getElementById('compartidos-tbody');
+  if (!compartidosLista.length) { tbody.innerHTML = '<tr><td colspan="6" style="color:#9aa1ab;">Todavía nadie ha enviado capturas.</td></tr>'; return; }
+  var ids = Array.from(new Set(compartidosLista.map(function(x) { return x.colaborador_id; })));
+  var us = await supabaseClient.from('usuarios').select('colaborador_id,nombre').in('colaborador_id', ids);
+  var nombres = {};
+  (us.data || []).forEach(function(u) { nombres[String(u.colaborador_id)] = u.nombre; });
+  var urls = {};
+  var su = await supabaseClient.storage.from('capturas').createSignedUrls(compartidosLista.map(function(x) { return x.captura_path; }), 3600);
+  (su.data || []).forEach(function(u) { if (u.signedUrl) urls[u.path] = u.signedUrl; });
+  tbody.innerHTML = compartidosLista.map(function(x) {
+    var fecha = x.creado_en ? new Date(x.creado_en).toLocaleString('es-MX') : '';
+    var est = x.estado === 'pendiente' ? '<span style="color:#a06a06;">Pendiente</span>' : x.estado === 'aprobado' ? '<span style="color:#1e6a49;">Aprobado (+5)</span>' : '<span style="color:#c0392b;">Rechazado</span>';
+    var u = urls[x.captura_path];
+    var img = u ? '<a href="' + u + '" target="_blank" rel="noopener"><img src="' + u + '" style="height:64px; border-radius:6px; border:1px solid #e3e5e9;"></a>' : '<span style="color:#9aa1ab;">—</span>';
+    var acc = x.estado === 'pendiente'
+      ? '<button class="link-btn" onclick="revisarCompartido(\'' + x.id + '\',true)">Aprobar</button> <button class="link-btn" onclick="revisarCompartido(\'' + x.id + '\',false)">Rechazar</button>'
+      : '';
+    return '<tr><td>' + fecha + '</td><td>' + bzEsc(nombres[String(x.colaborador_id)] || x.colaborador_id) + '</td><td>' + (x.tipo === 'promo' ? '🏷️ Promo: ' : '⚽ Social: ') + bzEsc(x.titulo || x.item_id) + '</td><td>' + img + '</td><td>' + est + '</td><td class="row-actions">' + acc + '</td></tr>';
+  }).join('');
+}
+
+async function revisarCompartido(id, aprobar) {
+  if (!confirm(aprobar ? '¿Aprobar? Se le sumarán 5 pts al colaborador.' : '¿Rechazar esta captura?')) return;
+  var r = await supabaseClient.rpc('revisar_compartido', { p_id: id, p_aprobar: aprobar });
+  if (r.error) { alert('No se pudo: ' + r.error.message); return; }
+  await refreshCompartidos();
 }
 
 verificarAdmin();
