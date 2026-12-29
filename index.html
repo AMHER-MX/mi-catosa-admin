@@ -615,6 +615,23 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-historial-pts">
+  <div class="modal-box" style="max-width:640px;">
+    <h2 id="hp-titulo">Historial de puntos</h2>
+    <div id="hp-resumen" style="font-size:13px; color:#555; margin-bottom:10px;"></div>
+    <div style="max-height:55vh; overflow:auto;">
+      <table style="width:100%;">
+        <thead><tr><th>Fecha</th><th>Concepto</th><th style="text-align:right;">Pts</th></tr></thead>
+        <tbody id="hp-tbody"></tbody>
+      </table>
+    </div>
+    <div style="font-size:11.5px; color:#767b85; margin-top:8px;">Tope semanal: 300 pts (no cuentan cumpleaños ni ajustes de RH). Si un premio llega recortado o en 0, fue por el tope.</div>
+    <div class="modal-actions">
+      <button class="btn-outline" onclick="closeModal('modal-historial-pts')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-user">
   <div class="modal-box">
     <h2>Editar usuario</h2>
@@ -1149,6 +1166,38 @@ function renderMovimientos() {
   if (!filas.length) { var tr2 = document.createElement('tr'); var c = document.createElement('td'); c.colSpan = 4; c.style.color = '#767b85'; c.textContent = 'Sin movimientos.'; tr2.appendChild(c); tb.appendChild(tr2); }
 }
 
+async function verHistorialPuntos(id) {
+  var u = users.find(function(x) { return x.id === id; });
+  if (!u) return;
+  document.getElementById('hp-titulo').textContent = 'Puntos de ' + u.nombre;
+  document.getElementById('hp-resumen').textContent = 'Cargando…';
+  document.getElementById('hp-tbody').innerHTML = '';
+  openModal('modal-historial-pts');
+  var r = await supabaseClient.from('puntos_movimientos').select('delta,motivo,ref,creado_en').eq('colaborador_id', String(u.colaborador_id)).order('creado_en', { ascending: false }).limit(500);
+  if (r.error) { document.getElementById('hp-resumen').textContent = 'No se pudo cargar: ' + r.error.message; return; }
+  var rows = r.data || [];
+  var suma = rows.reduce(function(s, m) { return s + m.delta; }, 0);
+  var res = 'Saldo actual: ' + (u.puntos || 0).toLocaleString('es-MX') + ' pts · Suma del historial: ' + suma.toLocaleString('es-MX') + ' pts';
+  if (suma !== (u.puntos || 0)) res += ' (la diferencia son puntos previos al historial o ajustes manuales del panel)';
+  document.getElementById('hp-resumen').textContent = res;
+  var tb = document.getElementById('hp-tbody');
+  var td = function(tr, t, st) { var c = document.createElement('td'); c.textContent = t; if (st) c.style.cssText = st; tr.appendChild(c); return c; };
+  rows.forEach(function(m) {
+    var tr = document.createElement('tr');
+    var f = new Date(m.creado_en);
+    td(tr, f.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + ' ' + f.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' }));
+    var det = motivoLabel(m.motivo);
+    if (m.motivo === 'leccion') { var l = lessons.find(function(x) { return String(x.id) === String(m.ref); }); if (l) det += ': ' + l.titulo; }
+    var nota = '';
+    if (m.motivo !== 'cumpleanos' && m.motivo !== 'ajuste' && m.motivo !== 'canje' && m.delta === 0) nota = ' — tope semanal alcanzado';
+    else if (m.motivo === 'minijuego' && m.delta > 0 && m.delta < 30) nota = ' — recortado por el tope semanal (le tocaban 30)';
+    td(tr, det + nota, nota ? 'color:#b45309;' : '');
+    td(tr, (m.delta > 0 ? '+' : '') + m.delta, 'text-align:right; font-weight:700; color:' + (m.delta < 0 ? '#c0392b' : (m.delta === 0 ? '#b45309' : '#1e8e3e')) + ';');
+    tb.appendChild(tr);
+  });
+  if (!rows.length) { var t2 = document.createElement('tr'); var c = document.createElement('td'); c.colSpan = 3; c.style.color = '#767b85'; c.textContent = 'Sin movimientos registrados.'; t2.appendChild(c); tb.appendChild(t2); }
+}
+
 function fmtTel(t) {
   var d = String(t || '').replace(/\D/g, '');
   return d.length === 10 ? d.slice(0, 3) + ' ' + d.slice(3, 6) + ' ' + d.slice(6) : (t || '');
@@ -1173,7 +1222,7 @@ function renderUsers() {
       '<td>' + bzEsc(u.departamento || 'Sin asignar') + '</td>' +
       '<td><span class="' + rolePillClass(u.rol) + '">' + roleLabel(u.rol) + '</span></td>' +
       '<td>' + bzEsc(u.sucursal || '—') + '</td>' +
-      '<td>' + (u.puntos || 0).toLocaleString() + '</td>' +
+      '<td><a href="#" class="link-btn" title="Ver en qué los ganó" onclick="verHistorialPuntos(\'' + u.id + '\'); return false;" style="font-weight:700;">' + (u.puntos || 0).toLocaleString() + ' 🔍</a></td>' +
       '<td>' + bzEsc(u.nivel || '') + '</td>' +
       '<td class="row-actions"><button class="link-btn" onclick="openUserModal(\'' + u.id + '\')">Editar</button></td>';
     tbody.appendChild(tr);
