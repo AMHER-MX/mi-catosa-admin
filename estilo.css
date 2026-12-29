@@ -1,0 +1,7 @@
+body{font-family:'Segoe UI',Arial,sans-serif;background:#f4f5f7;color:#222;margin:0;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:32px 20px 60px}
+header{background:#111;color:#fff;padding:18px 20px}header b{font-size:18px}
+h1{font-size:24px}h2{font-size:17px;margin-top:28px}
+.card{background:#fff;border-radius:14px;padding:24px;border:1px solid #e6e8eb}
+.note{background:#fff4de;border-radius:10px;padding:10px 14px;font-size:13.5px;color:#7a5200}
+a{color:#a06a06}
