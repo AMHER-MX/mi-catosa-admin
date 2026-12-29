@@ -627,6 +627,19 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-respuestas">
+  <div class="modal-box" style="max-width:760px;">
+    <h2>Respuestas de los colaboradores</h2>
+    <div style="max-height:60vh; overflow:auto;">
+      <table style="width:100%;">
+        <thead><tr><th>Fecha</th><th>Colaborador</th><th>Pregunta</th><th>Respuesta</th></tr></thead>
+        <tbody id="resp-tbody"></tbody>
+      </table>
+    </div>
+    <div class="modal-actions"><button class="btn-outline" onclick="closeModal('modal-respuestas')">Cerrar</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="modal-insignia">
   <div class="modal-box" style="max-width:600px;">
     <h2 id="ins-titulo">Nueva insignia</h2>
@@ -777,9 +790,10 @@
     <div class="field"><label>Enlace (opcional: YouTube, Drive, página web)</label><input type="text" id="lesson-link" placeholder="https://..."></div>
     <div class="field"><label>Puntos al completarla</label><input type="number" id="lesson-points" value="10"></div>
     <div class="field"><label>❓ Preguntas de comprobación (recomendado)</label>
-      <div style="font-size:12px;color:#767b85;margin-bottom:8px;">Para confirmar que sí vieron o leyeron el contenido. Los puntos se dan <b>solo si contestan bien todas</b> (pueden reintentar y ven la explicación de lo que fallen). Sin preguntas, los puntos se dan al marcar la casilla.</div>
+      <div style="font-size:12px;color:#767b85;margin-bottom:8px;">Para confirmar que sí vieron o leyeron el contenido. Los puntos se dan <b>solo si contestan bien todas</b> (pueden reintentar y ven la explicación de lo que fallen). Puedes combinar opción múltiple, escala, respuesta corta y respuesta larga (como en Forms); solo la opción múltiple se califica. Sin preguntas, los puntos se dan al marcar la casilla.</div>
       <div id="lesson-qs"></div>
       <button type="button" class="btn-outline" onclick="addLessonQ()">+ Agregar pregunta</button>
+      <button type="button" class="btn-outline" onclick="verRespuestasLeccion()">💬 Ver respuestas escritas</button>
     </div>
     <div class="field"><label>Estado</label>
       <select id="lesson-status">
@@ -1571,38 +1585,63 @@ function renderLessons() {
 // ===== Preguntas de comprobación de una lección =====
 var lessonQs = [];
 function qaEsc(t) { return bzEsc(t).replace(/"/g, '&quot;'); }
+var Q_TIPOS = [['opcion', 'Opción múltiple (se califica)'], ['escala', 'Escala (ej. 1 a 5)'], ['corta', 'Respuesta corta'], ['larga', 'Respuesta larga']];
+function nuevaLessonQ(tipo) { return { tipo: tipo || 'opcion', texto: '', opciones: ['', '', '', ''], correcta: 0, explicacion: '', emin: 1, emax: 5, etMin: '', etMax: '' }; }
 function renderLessonQs() {
   var box = document.getElementById('lesson-qs');
   if (!lessonQs.length) { box.innerHTML = '<div style="font-size:12.5px;color:#9aa1ab;margin-bottom:8px;">Sin preguntas todavía.</div>'; return; }
   box.innerHTML = lessonQs.map(function(q, i) {
-    var ops = q.opciones.map(function(o, j) {
-      return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">' +
-        '<input type="radio" name="lq-correcta-' + i + '" ' + (q.correcta === j ? 'checked' : '') + ' onchange="setLessonQCorrect(' + i + ',' + j + ')" title="Respuesta correcta" style="width:auto;">' +
-        '<input type="text" value="' + qaEsc(o) + '" placeholder="Opción ' + (j + 1) + (j > 1 ? ' (opcional)' : '') + '" oninput="setLessonQOpt(' + i + ',' + j + ',this.value)" style="flex:1;"></div>';
-    }).join('');
+    var tipoSel = '<select onchange="setLessonQType(' + i + ',this.value)" style="font-size:12px;padding:3px 6px;">' + Q_TIPOS.map(function(t) { return '<option value="' + t[0] + '"' + (q.tipo === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>';
+    var cuerpo = '';
+    if (q.tipo === 'opcion') {
+      cuerpo = '<div style="font-size:11.5px;color:#767b85;margin-bottom:4px;">Marca el círculo de la respuesta correcta:</div>' + q.opciones.map(function(o, j) {
+        return '<div style="display:flex;gap:6px;align-items:center;margin-bottom:5px;">' +
+          '<input type="radio" name="lq-correcta-' + i + '" ' + (q.correcta === j ? 'checked' : '') + ' onchange="setLessonQCorrect(' + i + ',' + j + ')" title="Respuesta correcta" style="width:auto;">' +
+          '<input type="text" value="' + qaEsc(o) + '" placeholder="Opción ' + (j + 1) + (j > 1 ? ' (opcional)' : '') + '" oninput="setLessonQOpt(' + i + ',' + j + ',this.value)" style="flex:1;"></div>';
+      }).join('') +
+        '<input type="text" value="' + qaEsc(q.explicacion) + '" placeholder="Explicación (se muestra cuando fallan)" oninput="setLessonQ(' + i + ',\'explicacion\',this.value)" style="width:100%;margin-top:4px;">';
+    } else if (q.tipo === 'escala') {
+      var optsNum = function(desde, hasta, sel, campo) { var s = ''; for (var v = desde; v <= hasta; v++) s += '<option value="' + v + '"' + (v === sel ? ' selected' : '') + '>' + v + '</option>'; return '<select onchange="setLessonQNum(' + i + ',\'' + campo + '\',this.value)">' + s + '</select>'; };
+      cuerpo = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:6px;font-size:12.5px;">De ' + optsNum(0, 1, q.emin, 'emin') + ' a ' + optsNum(3, 10, q.emax, 'emax') + '</div>' +
+        '<div style="display:flex;gap:6px;"><input type="text" value="' + qaEsc(q.etMin) + '" placeholder="Etiqueta del extremo bajo (ej. Nada)" oninput="setLessonQ(' + i + ',\'etMin\',this.value)" style="flex:1;">' +
+        '<input type="text" value="' + qaEsc(q.etMax) + '" placeholder="Etiqueta del extremo alto (ej. Mucho)" oninput="setLessonQ(' + i + ',\'etMax\',this.value)" style="flex:1;"></div>' +
+        '<div style="font-size:11.5px;color:#767b85;margin-top:6px;">No se califica: es de opinión. Cuenta como contestada al elegir un valor.</div>';
+    } else {
+      cuerpo = '<div style="font-size:11.5px;color:#767b85;">No se califica: cuenta como contestada si escriben ' + (q.tipo === 'corta' ? 'al menos 2 caracteres (máx. 200)' : 'al menos 15 caracteres (máx. 1,000)') + '. Tú lees lo que escriben con "Ver respuestas escritas".</div>';
+    }
     return '<div style="border:1px solid #e3e5e9;border-radius:10px;padding:10px;margin-bottom:10px;background:#fafbfc;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><b style="font-size:12.5px;">Pregunta ' + (i + 1) + '</b><button type="button" class="link-btn danger" onclick="delLessonQ(' + i + ')">Quitar</button></div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;"><b style="font-size:12.5px;">Pregunta ' + (i + 1) + '</b>' + tipoSel + '<button type="button" class="link-btn danger" onclick="delLessonQ(' + i + ')">Quitar</button></div>' +
       '<input type="text" value="' + qaEsc(q.texto) + '" placeholder="Escribe la pregunta" oninput="setLessonQ(' + i + ',\'texto\',this.value)" style="width:100%;margin-bottom:8px;">' +
-      '<div style="font-size:11.5px;color:#767b85;margin-bottom:4px;">Marca el círculo de la respuesta correcta:</div>' + ops +
-      '<input type="text" value="' + qaEsc(q.explicacion) + '" placeholder="Explicación (se muestra cuando fallan)" oninput="setLessonQ(' + i + ',\'explicacion\',this.value)" style="width:100%;margin-top:4px;">' +
-      '</div>';
+      cuerpo + '</div>';
   }).join('');
 }
-function addLessonQ() { lessonQs.push({ texto: '', opciones: ['', '', '', ''], correcta: 0, explicacion: '' }); renderLessonQs(); }
+function addLessonQ() { lessonQs.push(nuevaLessonQ('opcion')); renderLessonQs(); }
+function setLessonQType(i, t) { lessonQs[i].tipo = t; renderLessonQs(); }
+function setLessonQNum(i, campo, v) { lessonQs[i][campo] = parseInt(v); }
 function delLessonQ(i) { lessonQs.splice(i, 1); renderLessonQs(); }
 function setLessonQ(i, campo, v) { lessonQs[i][campo] = v; }
 function setLessonQOpt(i, j, v) { lessonQs[i].opciones[j] = v; }
 function setLessonQCorrect(i, j) { lessonQs[i].correcta = j; }
 async function cargarLessonQs(id) {
+  lessonQsId = id || null;
   lessonQs = [];
   renderLessonQs();
   if (!id) return;
   var r = await supabaseClient.rpc('admin_preguntas_leccion', { p_id: id });
   if (r.error || !r.data) return;
   lessonQs = r.data.map(function(q) {
-    var ops = (q.opciones || []).slice(0, 4);
-    while (ops.length < 4) ops.push('');
-    return { texto: q.texto || '', opciones: ops, correcta: q.correcta || 0, explicacion: q.explicacion || '' };
+    var o = nuevaLessonQ(q.tipo || 'opcion');
+    o.texto = q.texto || '';
+    o.explicacion = q.explicacion || '';
+    if (o.tipo === 'opcion') {
+      var ops = (Array.isArray(q.opciones) ? q.opciones : []).slice(0, 4);
+      while (ops.length < 4) ops.push('');
+      o.opciones = ops; o.correcta = q.correcta || 0;
+    } else if (o.tipo === 'escala' && q.opciones && !Array.isArray(q.opciones)) {
+      o.emin = Number(q.opciones.min) === 0 ? 0 : 1; o.emax = Number(q.opciones.max) || 5;
+      o.etMin = q.opciones.min_txt || ''; o.etMax = q.opciones.max_txt || '';
+    }
+    return o;
   });
   renderLessonQs();
 }
@@ -1612,16 +1651,40 @@ function lessonQsParaGuardar() {
   for (var i = 0; i < lessonQs.length; i++) {
     var q = lessonQs[i];
     var texto = q.texto.trim();
-    if (!texto && q.opciones.every(function(o) { return !o.trim(); })) continue;
+    var vacia = !texto && (q.tipo !== 'opcion' || q.opciones.every(function(o) { return !o.trim(); }));
+    if (vacia) continue;
+    if (!texto) { alert('La pregunta ' + (i + 1) + ' no tiene texto.'); return null; }
+    if (q.tipo === 'escala') {
+      if (!(q.emax > q.emin)) { alert('La escala de la pregunta ' + (i + 1) + ' no es válida.'); return null; }
+      out.push({ tipo: 'escala', texto: texto, opciones: { min: q.emin, max: q.emax, min_txt: (q.etMin || '').trim(), max_txt: (q.etMax || '').trim() }, correcta: 0, explicacion: '' });
+      continue;
+    }
+    if (q.tipo === 'corta' || q.tipo === 'larga') { out.push({ tipo: q.tipo, texto: texto, opciones: [], correcta: 0, explicacion: '' }); continue; }
     var idxs = [], ops = [];
     q.opciones.forEach(function(o, j) { if (o.trim()) { idxs.push(j); ops.push(o.trim()); } });
-    if (!texto) { alert('La pregunta ' + (i + 1) + ' no tiene texto.'); return null; }
     if (ops.length < 2) { alert('La pregunta ' + (i + 1) + ' necesita al menos 2 opciones.'); return null; }
     var nueva = idxs.indexOf(q.correcta);
     if (nueva < 0) { alert('En la pregunta ' + (i + 1) + ' marcaste como correcta una opción vacía.'); return null; }
-    out.push({ texto: texto, opciones: ops, correcta: nueva, explicacion: (q.explicacion || '').trim() });
+    out.push({ tipo: 'opcion', texto: texto, opciones: ops, correcta: nueva, explicacion: (q.explicacion || '').trim() });
   }
   return out;
+}
+
+// ===== Respuestas escritas de una lección =====
+var lessonQsId = null;
+async function verRespuestasLeccion() {
+  if (!lessonQsId) { alert('Guarda la lección primero.'); return; }
+  document.getElementById('resp-tbody').innerHTML = '<tr><td colspan="4" style="color:#767b85;">Cargando…</td></tr>';
+  openModal('modal-respuestas');
+  var r = await supabaseClient.rpc('admin_respuestas_leccion', { p_id: lessonQsId });
+  var tb = document.getElementById('resp-tbody');
+  if (r.error) { tb.innerHTML = '<tr><td colspan="4" style="color:#c0392b;">' + bzEsc(r.error.message) + '</td></tr>'; return; }
+  var rows = r.data || [];
+  if (!rows.length) { tb.innerHTML = '<tr><td colspan="4" style="color:#767b85;">Todavía nadie ha contestado preguntas de escala o de respuesta escrita en esta lección.</td></tr>'; return; }
+  tb.innerHTML = rows.map(function(x) {
+    var f = new Date(x.creado_en);
+    return '<tr><td style="white-space:nowrap;">' + f.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit' }) + '</td><td>' + bzEsc(x.nombre || '—') + '<div style="font-size:11px;color:#9aa1ab;">' + bzEsc(x.sucursal || '') + '</div></td><td style="font-size:12px;color:#555;">' + bzEsc(x.pregunta) + '</td><td>' + bzEsc(x.texto) + '</td></tr>';
+  }).join('');
 }
 
 function openLessonModal(id) {
